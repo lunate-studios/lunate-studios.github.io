@@ -28,9 +28,9 @@
       )
       .join("") +
     `<section id="join" style="--accent:#cbbcff"><div class="panel wide"><h2>Join ${compact(members)} players</h2>
-      <p>The Lunate Studios community on Roblox gets new games and updates first. The code for ${Lunate.codeFor} games is public on GitHub.</p>
+      <p>The Lunate Studios community gets new games and updates first. The code for ${Lunate.codeFor} games is on GitHub.</p>
       <div class="row"><a class="btn btn-main" href="${esc(site.communityUrl)}" target="_blank" rel="noopener">Join on Roblox</a><a class="btn btn-line" href="${esc(site.githubUrl)}" target="_blank" rel="noopener">Read the code</a></div>
-      <p style="color:var(--muted);font-size:.86rem">Play counts come from Roblox, last updated ${updated}.</p></div></section>`;
+      <p style="color:var(--muted);font-size:.86rem">Play counts from Roblox, ${updated}.</p></div></section>`;
 
   const route = $(".route ol");
   route.style.setProperty("--n", games.length);
@@ -104,6 +104,7 @@
     for (const x of [-0.26, 0.26]) put(o, B, x * u, 4.82 * u, 0.63 * u, 0.17 * u, 0.28 * u, 0.06 * u, "#17141f");
     put(o, B, 0, 4.38 * u, 0.63 * u, 0.56 * u, 0.11 * u, 0.06 * u, "#17141f");
     if (c.hair) { put(o, B, 0, 5.3 * u, -0.06 * u, 1.45 * u, 0.45 * u, 1.45 * u, c.hair); put(o, B, 0, 4.85 * u, -0.6 * u, 1.45 * u, 1 * u, 0.3 * u, c.hair); }
+    if (p.beanie) { put(o, B, 0, 5.32 * u, 0, 1.42 * u, 0.3 * u, 1.42 * u, "#ffffff"); put(o, B, 0, 5.7 * u, 0, 1.24 * u, 0.5 * u, 1.24 * u, p.beanie); put(o, B, 0, 6.12 * u, 0, 0.44 * u, 0.44 * u, 0.44 * u, "#ffffff"); }
     if (p.hat) { put(o, B, 0, 5.4 * u, 0, 1.4 * u, 0.4 * u, 1.4 * u, p.hat); put(o, B, 0, 5.25 * u, 0.8 * u, 1.4 * u, 0.12 * u, 0.7 * u, p.hat); }
   }
   const YAW = 0.62, PITCH = 0.55, FOV = 0.42;
@@ -120,7 +121,9 @@
     },
     man: (x, y, z, ry, c, p) => person(o, chain(P, T(x, y, z), RY(ry)), c, p),
     tumble: (x, y, z, a, b, c, t) => person(o, chain(P, T(x, y, z), RZ(-a), RX(b), T(0, -1.1, 0)), c, { al: sin(t * 7) * 1.6, ar: cos(t * 6) * 1.7, ll: sin(t * 5 + 1) * 1.1, lr: cos(t * 8) * 1.1 }),
-    glow: (x, y, z, r, c, k = 1) => { const w = [x + P[9], y + P[10], z + P[11]], q = rgb(c); o.glow.push(...w, r, q[0] * k, q[1] * k, q[2] * k, 0); },
+    glow: (x, y, z, r, c, k = 1) => { const w = [0, 1, 2].map((i) => P[i] * x + P[3 + i] * y + P[6 + i] * z + P[9 + i]), q = rgb(c); o.glow.push(...w, r, q[0] * k, q[1] * k, q[2] * k, 0); },
+    // a kit of its own at x, y, z, turned and scaled, for things built from several boxes that move as one
+    at: (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => kit(o, chain(P, T(x, y, z), RY(ry), RX(rx), RZ(rz), S(s))),
   });
 
   /* ---------- Build the world ---------- */

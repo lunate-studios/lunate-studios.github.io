@@ -47,6 +47,31 @@ window.LUNATE = {
       ]
     },
     {
+      slug: "shovel-a-driveway",
+      name: "Shovel A Driveway",
+      universeId: 10772028115,
+      placeId: 98047140834705,
+      repo: null,
+      genre: "Simulator",
+      accent: "#8fdcff",
+      tagline: "Clear the snow, sell it at the Snow Cruncher, and work your way up to a plow truck.",
+      description:
+        "Dig out driveways and whole roads, then sell every load at the Snow Cruncher. Put the money into a better shovel, more speed and more storage until you're driving the machines. Clear Your Street first, then take on Frostpine.",
+      features: [
+        "Plow trucks, a bulldozer, a monster truck, a Snow Blower and a Flamethrower to unlock",
+        "Upgrades for your shovel, speed and storage",
+        "Two places to clear: Your Street and Frostpine",
+        "Snowmen to watch out for after dark",
+        "Play solo or bring up to 4 friends"
+      ],
+      images: [
+        { src: "assets/img/games/shovel-a-driveway/1.webp", alt: "Pushing a red shovel up a snowy driveway towards a log cabin at sunset" },
+        { src: "assets/img/games/shovel-a-driveway/2.webp", alt: "An orange plow truck pushes through deep snow in a shop car park" },
+        { src: "assets/img/games/shovel-a-driveway/3.webp", alt: "A gold present glows in the snow on a street of cabins" },
+        { src: "assets/img/games/shovel-a-driveway/4.webp", alt: "A shovel piled high with snow on a dark driveway" }
+      ]
+    },
+    {
       slug: "paint-a-house",
       name: "Paint a House",
       universeId: 10764404426,
@@ -149,6 +174,33 @@ window.LUNATE = {
       ]
     },
     {
+      slug: "slide-down-the-river",
+      name: "Slide down the River",
+      universeId: 10768682825,
+      placeId: 85834364003184,
+      repo: null,
+      genre: "Arcade",
+      accent: "#b6f03c",
+      tagline: "Belly-flop down a giant slide, launch off the end, and fly right across the river.",
+      description:
+        "Slide down on your belly, tap in the green to launch, and try to clear the water. Each river you cross pays Wins to spend on faster wax and cooler boards, and a rebirth sends you further still.",
+      features: [
+        "90 rivers across three worlds: Kahuna Falls, Candy Cascades and Galaxy Rapids",
+        "Logs, rafts and space junk to flip over",
+        "Bosses to outrun: Big Kahuna, Gumball Grump and the Void Whale",
+        "A Slide Gym where you train your Slide Power",
+        "A leaderboard for the best sliders"
+      ],
+      images: [
+        { src: "assets/img/games/slide-down-the-river/1.webp", alt: "Sliding down a blue water slide above a tropical island" },
+        { src: "assets/img/games/slide-down-the-river/2.webp", alt: "Flipping over floating logs on a surfboard" },
+        { src: "assets/img/games/slide-down-the-river/3.webp", alt: "Racing through a pink candy tunnel on a striped board" },
+        { src: "assets/img/games/slide-down-the-river/4.webp", alt: "Three sliders race past planets and asteroids" },
+        { src: "assets/img/games/slide-down-the-river/5.webp", alt: "Looking down a tall slide at a river through the forest" },
+        { src: "assets/img/games/slide-down-the-river/6.webp", alt: "Rushing down a pink river between banks of cake" }
+      ]
+    },
+    {
       slug: "train-or-die",
       name: "Train or Die",
       universeId: 10583812701,
@@ -171,6 +223,60 @@ window.LUNATE = {
         { src: "assets/img/games/train-or-die/2.webp", alt: "A conductor clings to the side of a train crossing a bridge at night" },
         { src: "assets/img/games/train-or-die/3.webp", alt: "A crew member stands on a train racing past a burning chasm" },
         { src: "assets/img/games/train-or-die/4.webp", alt: "A player aims a water cannon at a passenger train on a bridge" }
+      ]
+    },
+    {
+      slug: "roll-a-snowball",
+      name: "+1 Roll A Snowball",
+      universeId: 10768236389,
+      placeId: 114085529645812,
+      repo: null,
+      genre: "Simulator",
+      accent: "#dfeaff",
+      tagline: "Roll a snowball until it's huge, then use it to build a bridge to the next island.",
+      description:
+        "Push your snowball across the snow field and it grows with every step. Once it's big enough, head off the edge and lay a snow bridge over the ocean. Reach the gold pad to claim your Wins, but if the snow runs out on the way, you're in the water.",
+      features: [
+        "Upgrades, new snow types and pets to spend your Wins on",
+        "Rebirths that open new worlds, from Pine Woods to Crystal Caves and Aurora Peaks",
+        "Live events: Blizzard Bonanza, Avalanche Dash and Golden Frost",
+        "Golden snow that's worth extra",
+        "Snow while you're offline and a reward every day"
+      ],
+      images: [
+        { src: "assets/img/games/roll-a-snowball/1.webp", alt: "A player rolls a snowball along an ice bridge to an island with a gold trophy" },
+        { src: "assets/img/games/roll-a-snowball/2.webp", alt: "A snowball grows as a player pushes it over a field of snow" },
+        { src: "assets/img/games/roll-a-snowball/3.webp", alt: "A snow bridge reaches across deep blue water" },
+        { src: "assets/img/games/roll-a-snowball/4.webp", alt: "A giant snowball rolls down a long snowy hill" },
+        { src: "assets/img/games/roll-a-snowball/5.webp", alt: "A player in sunglasses leans on a snowball bigger than they are" },
+        { src: "assets/img/games/roll-a-snowball/6.webp", alt: "A player runs from a huge snowball beside a snowman and cabins" }
+      ]
+    },
+    {
+      slug: "plane-duels",
+      name: "Plane Duels",
+      universeId: 10774050623,
+      placeId: 75896323389714,
+      repo: null,
+      genre: "Shooter",
+      accent: "#b18cff",
+      tagline: "Shoot down the King, take the crown, and hold on to it for as long as you can.",
+      description:
+        "A fast, top-down dogfight where the whole server hunts one pilot. The top scorer is the King, with a crown, extra health and a bounty on their head. Shoot them down and all of it is yours, until everyone turns on you.",
+      features: [
+        "Crates to grab before they sink: Scatter Cannon, Railgun, lock-on Rockets, Power Fist and Bombs",
+        "Whoever shot you down is marked, so you can get them back",
+        "A storm waiting outside the red border",
+        "Ranks from Cadet to Sky Legend and a weekly leaderboard",
+        "New planes and colours to unlock"
+      ],
+      images: [
+        { src: "assets/img/games/plane-duels/1.webp", alt: "The Plane Duels logo over two jets firing at each other above the sea" },
+        { src: "assets/img/games/plane-duels/2.webp", alt: "A jet flies into a dogfight with three others over islands" },
+        { src: "assets/img/games/plane-duels/3.webp", alt: "A jet fires at a target above an aircraft carrier" },
+        { src: "assets/img/games/plane-duels/4.webp", alt: "A plain jet at an airfield beside an upgraded one" },
+        { src: "assets/img/games/plane-duels/5.webp", alt: "A starter jet in a hangar beside one with blue engines" },
+        { src: "assets/img/games/plane-duels/6.webp", alt: "A basic jet beside the top jet" }
       ]
     },
     {
