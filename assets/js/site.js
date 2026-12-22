@@ -5,14 +5,6 @@ window.Lunate = (() => {
   const stats = window.LUNATE_STATS || { games: {} };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Done once the web fonts are known to the page, or clearly aren't coming.
-  const sheet = document.querySelector("#fonts");
-  const fonts = new Promise((ok) => {
-    if (sheet.media !== "print") return ok();
-    for (const e of ["load", "error"]) sheet.addEventListener(e, ok);
-    setTimeout(ok, 8000);
-  });
-
   // Rounded down, so the site never overstates.
   const one = (x) => (Math.floor(x * 10 + 1e-9) / 10).toFixed(1).replace(/\.0$/, "");
   const compact = (n) =>
@@ -121,5 +113,5 @@ window.Lunate = (() => {
 
   // Not every game's code is public, so the wording follows the list.
   const open = games.filter((g) => g.repo).length, codeFor = open === games.length ? `all ${open}` : `${open} of the ${games.length}`;
-  return { codeFor, fonts, site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
+  return { codeFor, site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
 })();

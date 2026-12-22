@@ -12,6 +12,7 @@ Scroll to drive past a small 3D scene for every game. It's plain HTML, CSS and J
 | `assets/js/road-scenes.js` | The 3D scene for each game |
 | `assets/js/road.js` | The road, the truck, the camera and the drawing |
 | `assets/js/site.js`, `assets/css/site.css` | The game popup and shared styles |
+| `assets/fonts/` | The two fonts, Unbounded and Manrope, each with its license. Unbounded only has weights 800 to 900 here, to keep it small |
 | `1-night-road.html` | Forwards an old link to the front page |
 
 ## Adding a game

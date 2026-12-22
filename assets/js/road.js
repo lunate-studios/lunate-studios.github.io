@@ -483,7 +483,7 @@
 
   /* ---------- Start: once the shaders are ready, giving the lettering a moment to arrive as well ---------- */
 
-  const lettering = Lunate.fonts.then(() => document.fonts.load("900 100px Unbounded", "ABC")).catch(() => {});
+  const lettering = document.fonts.load("900 100px Unbounded", "ABC").catch(() => {});
   while (!compiled()) await pause(8);
   programs.forEach(check);
   await Promise.race([lettering, pause(900)]);

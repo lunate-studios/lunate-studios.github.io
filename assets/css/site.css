@@ -1,4 +1,7 @@
-/* Reset, buttons, brand and the game popup. */
+/* Fonts, reset, buttons, brand and the game popup. */
+
+@font-face { font-family: "Unbounded"; font-weight: 800 900; font-display: swap; src: url("../fonts/unbounded.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 500 800; font-display: swap; src: url("../fonts/manrope.woff2") format("woff2"); }
 
 /* Stand-ins from the visitor's own computer, stretched to the width of the real fonts, so nothing jumps when those arrive. */
 @font-face { font-family: "Wide 1"; font-weight: 800 900; src: local("Arial Black"), local("Arial-Black"); size-adjust: 116%; }
