@@ -1,7 +1,10 @@
 /* The night road: a small WebGL2 renderer for boxes, with moonlight, shadows and a glossy black road
    that reflects everything. No libraries. Scrolling the page drives the truck.
    To go easy on batteries it draws only the stops in sight, and only when something moves: every refresh
-   while driving, 30 pictures a second while parked, and none once nobody has touched the page for a while. */
+   while driving, 30 pictures a second while parked, and none once nobody has touched the page for a while.
+   Some browsers have no graphics chip to use, so the processor has to work out every dot. There, and on
+   computers that can't keep up, the scenes hold still: small pictures while driving, one sharp picture
+   at each stop, and nothing in between. */
 (async () => {
   "use strict";
   const { games, compact, esc, reduce, totalPlays, members, updated, playLink, site } = Lunate;
@@ -49,7 +52,11 @@
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   await Promise.race([new Promise((r) => new PerformanceObserver(r).observe({ type: "paint", buffered: true })), pause(300)]);
 
-  const gl = $("#gl").getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" });
+  // Asked this way, the browser says no when it has only the processor to draw with.
+  const ask = (more) => $("#gl").getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power", ...more });
+  let gl = ask({ failIfMajorPerformanceCaveat: true });
+  let soft = !gl;
+  gl ||= ask();
   if (!gl) {
     // No WebGL: each stop shows the game's picture instead.
     document.body.classList.add("no-gl");
@@ -170,11 +177,14 @@
 
   /* ---------- Shaders ---------- */
 
+  // Bright colours level off, then the screen's own curve. A processor is slow at powers, so it gets sums and roots that come to the same.
+  const TONE = soft ? "c=sqrt(1.-1./(1.+c*(1.5+c*(1.125+c*(.5625+c*(.2109+c*.0633))))));vec3 q=sqrt(c);c=.7906*c+.2947*q-.0853*sqrt(q);" : "c=pow(1.-exp(-c*1.5),vec3(.4545));";
   // Shared by all of them. uNs is a square of random numbers, for dirt, wear and ripples.
   const COMMON = `#version 300 es
   precision highp float; precision highp int; precision highp sampler2DShadow;
   uniform vec3 uEye,uSun,uFoc,uFog; uniform vec2 uFogR,uFogL; uniform mat4 uSVP; uniform sampler2DShadow uSh; uniform sampler2D uNs; uniform vec4 uLp[4]; uniform vec3 uLc[4]; uniform float uT;
-  float ns(vec2 p){vec2 i=floor(p),f=p-i;return textureLod(uNs,(i+f*f*(3.-2.*f)+.5)/256.,0.).r;}
+  vec2 ns2(vec2 p){vec2 i=floor(p),f=p-i;return textureLod(uNs,(i+f*f*(3.-2.*f)+.5)/256.,0.).rg;}
+  float ns(vec2 p){return ns2(p).r;}
   float tap(vec3 c,float x,float y){return textureLod(uSh,vec3(c.x+x*.0008,c.y+y*.0008,c.z),0.);}
   float shade(vec3 w,vec3 n){
     vec3 c=(uSVP*vec4(w+n*.07,1.)).xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.)return 1.; c.z-=.0012;
@@ -187,7 +197,7 @@
   #endif
   }
   float away(vec3 w){float dx=w.x-uFoc.x;return max(smoothstep(uFogR.x,uFogR.y,max(dx,0.)+max(0.,-w.z-19.)*.7+max(0.,w.z-8.)*1.5),smoothstep(uFogL.x,uFogL.y,-dx));}
-  vec3 tone(vec3 c){c=pow(1.-exp(-c*1.5),vec3(.4545));c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.26),0.);return mix(c,c*c*(3.-2.*c),.4);}
+  vec3 tone(vec3 c){${TONE}c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.26),0.);return mix(c,c*c*(3.-2.*c),.4);}
   `;
   const BOX_V = `#version 300 es
   layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c0; layout(location=3) in vec3 c1; layout(location=4) in vec3 c2; layout(location=5) in vec3 t; layout(location=6) in vec4 col;
@@ -241,10 +251,10 @@
     }
     if(a>=1.){o=vec4(uFog+mo,1.);return;}
     float g=ns(vW.xz*21.),n=ns(vW.xz*2.3),road=smoothstep(7.3,7.15,vW.z)*smoothstep(-5.,-4.85,vW.z);
-    vec3 N=normalize(vec3((ns(vW.xz*5.)-.5)*.03,1.,(ns(vW.zx*5.+7.)-.5)*.03)),R=reflect(-V,N);
+    vec2 j=(ns2(vW.xz*5.)-.5)*.03; vec3 N=normalize(vec3(j.x,1.,j.y)),R=reflect(-V,N);
     vec3 b=mix(vec3(.010,.009,.024),vec3(.017,.016,.026),road)*(.6+.8*g);
     vec3 L=vec3(.55,.56,.95)*(.45+.9*shade(vW,vec3(0,1,0))),sp=vec3(0.);
-    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);vec3 k=uLc[i]/(1.+r2*uLp[i].w);l*=inversesqrt(r2);L+=k*2.2*l.y;sp+=k*pow(max(dot(R,l),0.),26.)*.8;}
+    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);vec3 k=uLc[i]/(1.+r2*uLp[i].w);l*=inversesqrt(r2);L+=k*2.2*l.y;float s=max(dot(R,l),0.);s*=s;float s8=s*s;s8*=s8;sp+=k*s8*s8*s8*s*.8;}   // to the power of 26
     vec2 h=vW.xz-uTruck.xz-vec2(2.4,0.); if(h.x>0.)L+=vec3(1.,.86,.55)*26.*smoothstep(0.,1.6,h.x)*exp(-h.x*.2-h.y*h.y/(.35+.11*h.x*h.x));
     vec3 c=b*L+sp*(.35+.65*n);
     float paint=(step(fract(vW.x/4.),.55)*smoothstep(.13,.1,abs(vW.z-2.35))+smoothstep(.1,.07,abs(vW.z-6.8)))*road;
@@ -317,9 +327,9 @@
   gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-  const dirt = new Uint8Array(65536).map((_, i) => { const v = sin((i % 256) * 127.1 + (i >> 8) * 311.7) * 43758.5453; return (v - Math.floor(v)) * 256; });
+  const dirt = new Uint8Array(131072).map((_, i) => { const n = i >> 1, v = sin((n % 256) * 127.1 + (n >> 8) * 311.7 + (i & 1) * 74.7) * 43758.5453; return (v - Math.floor(v)) * 256; });
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, dirt);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 256, 256, 0, gl.RG, gl.UNSIGNED_BYTE, dirt);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 
   /* ---------- Names, painted on the road ---------- */
@@ -343,12 +353,17 @@
     const ani = gl.getExtension("EXT_texture_filter_anisotropic"); if (ani) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     nameTex.set(g.slug, tex);
   }
-  // The nearest three straight away, the rest one by one in quiet moments.
+  // The nearest three straight away, the rest one by one in quiet moments, or after 0.4 seconds when there are none.
   function paintNames() {
-    const left = stops.filter((s) => s.g).sort((a, b) => Math.abs(a.x - stopX(P)) - Math.abs(b.x - stopX(P))), quiet = window.requestIdleCallback || ((f) => setTimeout(f, 60));
-    left.splice(0, 3).forEach((s) => paintName(s.g));
-    const more = () => { if (left.length) { paintName(left.shift().g); quiet(more); } dirty = true; next(); };
-    more();
+    const left = stops.filter((s) => s.g), show = () => { dirty = true; next(); };
+    const quiet = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 60);
+    const nearest = () => {   // paints one, and says whether it's in sight
+      const x = roadX(P); left.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+      const s = left.shift(); paintName(s.g); return Math.abs(s.x - x) < 3 * GAP;
+    };
+    const more = () => { if (!left.length) return; if (nearest()) show(); quiet(more); };
+    for (let i = 0; i < 3 && left.length; i++) nearest();
+    show(); quiet(more);
   }
 
   /* ---------- Camera ---------- */
@@ -372,11 +387,12 @@
   const moonWide = moonAt(0.4, -0.3), moonTall = moonAt(0.66, -0.055);
   const FOG = [10 / 255, 9 / 255, 24 / 255];
   const canvas = gl.canvas;
-  let quality = 1, settled = false, slow = 1, was = 0, since = 0, dirty = true, P = 0, prevX = 0, speed = 0, last = 0, clock = 4;
-  const stopX = (i) => (i <= 0 ? -5 : (i - 1) * GAP);
+  let quality = 1, calm = reduce || soft, slow = 1, since = 0, dirty = true, P = 0, prevX = 0, speed = 0, last = 0, clock = 4;
+  const stopX = (i) => (i <= 0 ? -5 : (i - 1) * GAP), roadX = (p) => { const i = Math.min(count - 2, Math.floor(p)); return lerp(stopX(i), stopX(i + 1), p - i); };
 
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(devicePixelRatio || 1, innerWidth < 900 ? 2 : 1.5, Math.sqrt(4e6 / (w * h))) * quality;   // 4 million dots is plenty, even on a 4K screen
+    // 4 million dots is plenty, even on a 4K screen. Without a graphics chip, 0.3 million while the picture moves.
+    const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(devicePixelRatio || 1, innerWidth < 900 ? 2 : 1.5, Math.sqrt((frame.small ? 3e5 : 4e6) / (w * h))) * (frame.small ? quality : 1);
     const x = Math.round(w * d), y = Math.round(h * d);
     if (canvas.width !== x || canvas.height !== y) { canvas.width = x; canvas.height = y; }
   }
@@ -394,26 +410,32 @@
   // The scenes wind down a while after the last touch, sooner behind another window, and right away under the popup.
   // From then on nothing runs at all until the visitor comes back.
   const REST = 15000, BEHIND = 4000;   // milliseconds
-  let asked = 0, timer = 0, used = 0, front = true, pace = reduce ? 0 : 1;
+  let asked = 0, timer = 0, used = 0, front = true, pace = calm ? 0 : 1;
   const next = () => { clearTimeout(timer); timer = 0; asked ||= requestAnimationFrame(frame); };
-  const wake = (e) => { used = performance.now(); if (!timer || e.type === "scroll") next(); };
+  const wake = (e) => { used = performance.now(); if (e.type === "scroll" || !timer && !calm) next(); };
 
   function frame(now) {
     asked = 0;
     const gap = now - last, goal = want();
-    if (gap < (frame.drove || dirty || goal !== frame.goal ? 10 : 30)) return next();   // a fast screen doesn't need every refresh
+    if (gap < (!soft && (frame.drove || dirty || goal !== frame.goal) ? 10 : 30)) return next();   // a fast screen doesn't need every refresh
     last = now;
     const dt = gap > 250 ? 0.016 : Math.min(0.05, gap / 1000);
-    // On a slow graphics chip, draw fewer dots. If that changes nothing, something else sets the speed (a battery saver, say), so go back.
-    if (gap < 250 && !settled) {
-      slow += (gap / (frame.drove ? 16.7 : 33.4) - slow) * 0.05; since += gap;
-      if (since > 1500 && quality < 0.55) { settled = true; if (slow > was * 0.9) { quality = 1; dirty = true; } }
-      else if (since > 1500 && slow > 1.55) { if (quality === 1) was = slow; quality *= 0.8; since = 0; slow = 1; dirty = true; }
+    // A computer that can't keep up gets the light way of drawing too, and if that's still too much, fewer dots.
+    if (gap < 250 && (!soft || frame.drove)) {
+      slow += (gap / (frame.drove && !soft ? 16.7 : 33.4) - slow) * 0.05; since += gap;
+      if (since > (soft ? 1500 : 3000) && slow > 1.55 && quality > 0.5) { if (soft) quality *= 0.8; soft = calm = true; since = 0; slow = 1; }
     }
     if (goal !== frame.goal) fade((frame.goal = goal));
-    P = reduce ? goal : Math.abs(goal - P) < 0.0004 ? goal : P + (goal - P) * (1 - Math.exp(-dt * 4.6));
-    const drive = P !== goal || P !== frame.p || Math.abs(speed) > 0.05;
-    const rest = reduce || Lunate.dialog.open || performance.now() - used > (front ? REST : BEHIND);
+    // The truck chases the scroll position, then brakes evenly to a stop instead of creeping the last bit.
+    const far = Math.abs(goal - P), step = Math.max(far * (1 - Math.exp(-dt * (soft ? 9 : 4.6))), Math.sqrt(far * (soft ? 5 : 1.2)) * dt);
+    P = reduce || far <= step ? goal : P + Math.sign(goal - P) * step;
+    const drive = P !== goal || P !== frame.p || (!soft && Math.abs(speed) > 1);
+    if (frame.drove && !drive) {
+      speed = 0; dirty = true;   // one last picture, with the truck standing straight
+      if (soft) { frame.drove = false; timer = setTimeout(next, 100); return; }   // the sharp one, unless the page scrolls on
+    }
+    if (soft && frame.small !== drive) { frame.small = drive; dirty = true; }
+    const rest = calm || Lunate.dialog.open || performance.now() - used > (front ? REST : BEHIND);
     pace = clamp(pace + (rest ? -dt / 1.2 : dt / 0.5));
     clock += dt * ramp(0, 1, pace);
     if (drive || pace || dirty) draw(dt);
@@ -424,8 +446,8 @@
   function draw(dt) {
     if (dirty) resize();
     dirty = false;
-    const i = Math.min(count - 2, Math.floor(P)), f = P - i, x = lerp(stopX(i), stopX(i + 1), f), t = clock;
-    speed = reduce ? 0 : lerp(speed, (x - prevX) / dt, 0.2); prevX = x;
+    const i = Math.min(count - 2, Math.floor(P)), f = P - i, x = roadX(P), t = clock;
+    speed = reduce ? 0 : lerp(speed, (x - prevX) / dt, 1 - Math.exp(-dt * 13.4)); prevX = x;
     const aspect = canvas.width / canvas.height, tall = aspect < 1, th = tan(FOV / 2), intro = clamp(1 - P);
     const travel = i > 0 ? sin(f * PI) * 0.16 : 0, zoom = 1 + travel + intro * (tall ? 0.34 : 0.62);
     const dist = Math.max((tall ? 19.6 : 32.5) / (2 * th * aspect), (tall ? 33 : 21.2) / (2 * th)) * zoom;
@@ -487,7 +509,7 @@
   while (!compiled()) await pause(8);
   programs.forEach(check);
   await Promise.race([lettering, pause(900)]);
-  P = want(); used = performance.now();
+  P = frame.p = want(); prevX = roadX(P); used = performance.now();
   lettering.then(paintNames);
   for (const e of ["scroll", "wheel", "pointermove", "pointerdown", "touchstart", "keydown"]) addEventListener(e, wake, { passive: true });
   addEventListener("focus", (e) => { front = true; wake(e); });
@@ -495,7 +517,9 @@
   Lunate.dialog.addEventListener("close", wake);
   const redraw = () => { dirty = true; next(); };
   document.addEventListener("visibilitychange", () => { used = performance.now(); redraw(); });
-  addEventListener("resize", redraw);
-  new ResizeObserver(redraw).observe(canvas);
+  let later = 0;
+  const resized = () => { clearTimeout(later); if (soft) later = setTimeout(redraw, 120); else redraw(); };
+  addEventListener("resize", resized);
+  new ResizeObserver(resized).observe(canvas);
   requestAnimationFrame(() => document.body.classList.add("ready"));
 })();
