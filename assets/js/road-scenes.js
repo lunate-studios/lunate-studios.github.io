@@ -1,6 +1,6 @@
 /* The block-built scenes beside the road. Everything is made of boxes.
    Each scene sits on an 18 x 14 plot: x from -9 to 9, z from -14 (back) to 0 (the road), y 0 is the ground.
-   build(k) runs once. live(k, t) runs every frame and draws the moving parts. */
+   build(k) runs once. live(k, t) runs every frame and draws the moving parts. A third number, slow, is a clock for things that drift. */
 window.RoadScenes = (() => {
   "use strict";
   let seed = 7;
@@ -554,7 +554,7 @@ window.RoadScenes = (() => {
         this.floes = [[-1.7, -11.6, 1.5], [1.6, -12.4, 1.1], [2.4, -9.6, 0.9], [-1.4, -2.2, 1.3], [1.9, -1.8, 1.7], [0.6, -3.9, 0.8]];
         lamp(k.at(-4.3, 1.6, -2.4), 0, 0);
       },
-      live(k, t) {
+      live(k, t, slow) {
         const T = 13, c = (t + 3) % T, top = 1.65, z = -6.2;
         const a = clamp(c / 4), b = clamp((c - 4) / 5), d = clamp((c - 9) / 0.9), end = clamp((c - 11.4) / 1);
         // it grows on the snow field, and spends itself on the bridge
@@ -577,7 +577,7 @@ window.RoadScenes = (() => {
         if (d) { const f = clamp((c - 9.6) / 1.6); if (f < 1) for (let i = 0; i < 18; i++) { const a2 = i * 2.4, u = 0.5 + ((i * 7) % 5) / 6, s = 0.24 * (1 - f); k.r(6.4 + cos(a2) * 2.6 * f * u, 1.9 + 4.4 * f * u - 4 * f * f, z + sin(a2) * 2 * f * u, s, s, s, ["#ffd84d", "#ffffff", "#ff8ee6", "#5dc8ff"][i % 4], a2, a2, 0, 1); } k.glow(6.4, 2.2, z, 5 * (1 - f * 0.5), "#ffd84d", 0.9 * (1 - f)); }
         for (const [i, [px, pz, s]] of this.floes.entries()) { const y = 0.02 + sin(t * 1.1 + i * 2) * 0.06; k.r(px, y + 0.16, pz, 1.2 * s, 0.34, s, "#e3f3ff", i * 1.3 + sin(t * 0.3 + i) * 0.1); }
         // Aurora Peaks
-        for (let i = 0; i < 15; i++) { const u = i / 14; k.glow(-8 + u * 16, 8.1 + sin(u * 7 + t * 0.5) * 0.9, -13.6, 4.6 + sin(u * 11 - t * 0.8) * 1.3, i % 5 > 2 ? "#7a5cff" : "#23e8a0", 0.32 + 0.16 * sin(u * 9 + t * 0.9)); }
+        for (let i = 0; i < 15; i++) { const u = i / 14; k.glow(-8 + u * 16, 8.1 + sin(u * 7 + slow * 0.5) * 0.9, -13.6, 4.6 + sin(u * 11 - slow * 0.8) * 1.3, i % 5 > 2 ? "#7a5cff" : "#23e8a0", 0.32 + 0.16 * sin(u * 9 + slow * 0.9)); }
       },
     },
 

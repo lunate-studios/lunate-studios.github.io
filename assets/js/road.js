@@ -53,7 +53,7 @@
   const ask = (more) => $("#gl").getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power", ...more });
   let gl = ask({ failIfMajorPerformanceCaveat: true });
   const soft = !gl;
-  gl ||= ask();
+  gl ||= ask({ preserveDrawingBuffer: true });   // see "Standing still"
   if (!gl) {
     // No WebGL: each stop shows the game's picture instead.
     document.body.classList.add("no-gl");
@@ -156,11 +156,12 @@
     // The ground went in first. Draw it last, so the parts of it that things stand on can be skipped.
     const f = world.f.subarray(s.from * 16, s.to * 16), n = s.to - s.from, was = f.slice();
     for (let j = 0; j < n; j++) f.set(was.subarray(j * 16, j * 16 + 16), (n - 1 - j) * 16);
+    s.water = [...Array(n).keys()].filter((j) => f[j * 16 + 15] === 3).map((j) => s.from + j);
   });
 
   function truck(x, z, speed, t) {
     const j = Math.min(0.05, Math.abs(speed) * 0.004) * sin(t * 40), k = kit(live, chain(T(x, j, z), RZ(clamp(speed * 0.0022, -0.05, 0.05))));
-    k.b(-0.7, 0.55, 0, 4.4, 0.24, 1.9, "#25233d");
+    k.b(-0.7, 0.55, 0, 4.4, 0.24, 1.88, "#25233d");   // a touch narrower than the cab, or their sides flicker
     k.b(-1.35, 0.8, 0, 3.1, 1.5, 1.9, "#12101f", 2);
     k.b(-1.35, 2.3, 0, 2.3, 0.18, 1.2, "#2e2a4a");
     k.b(-1.35, 1.2, 0, 3.14, 0.3, 1.94, "#f2c94c");
@@ -230,28 +231,37 @@
     o=vec4(mix(c,uFog,a),1.);
   }`;
   const DEPTH_V = `#version 300 es
-  layout(location=0) in vec3 p; layout(location=2) in vec3 c0; layout(location=3) in vec3 c1; layout(location=4) in vec3 c2; layout(location=5) in vec3 t; uniform mat4 uSVP; void main(){gl_Position=uSVP*vec4(c0*p.x+c1*p.y+c2*p.z+t,1.);}`;
+  layout(location=0) in vec3 p; layout(location=2) in vec3 c0; layout(location=3) in vec3 c1; layout(location=4) in vec3 c2; layout(location=5) in vec3 t; layout(location=6) in vec4 col; uniform mat4 uSVP; uniform bool uLive;
+  void main(){gl_Position=uSVP*vec4(c0*p.x+c1*p.y+c2*p.z+t,1.); if(uLive&&col.a==1.)gl_Position=vec4(2.,2.,2.,1.);}`;   // moving lights, snow and rain cast no shadow
   const DEPTH_F = `#version 300 es
   precision mediump float; void main(){}`;
   const FLAT_V = `#version 300 es
   layout(location=0) in vec2 p; uniform mat4 uVP; uniform vec2 uShift; uniform vec4 uRect; uniform float uY; out vec3 vW; out vec2 vU;
   void main(){vU=p;vW=vec3(mix(uRect.x,uRect.z,p.x),uY,mix(uRect.y,uRect.w,p.y));gl_Position=uVP*vec4(vW,1.);gl_Position.xy+=uShift*gl_Position.w;}`;
-  const FLOOR_F = COMMON + `in vec3 vW; in vec2 vU; uniform vec3 uTruck,uMd,uMr,uMu; uniform float uMs,uMk; out vec4 o;
-  void main(){
-    float a=away(vW); vec3 V=normalize(uEye-vW),Rm=vec3(-V.x,V.y,-V.z),mo=vec3(0.);
-    // the moon, lying in the wet road
-    vec2 q=vec2(dot(Rm,uMr),dot(Rm,uMu))/uMs;
-    if(uMk>0.&&dot(q,q)<18.&&dot(Rm,uMd)>0.){
-      q.x+=(ns(vec2(q.y*9.+uT*.35,q.x*1.5))-.5)*.16;
+  // The moon, lying in the wet road.
+  const MOONLIGHT = `uniform vec3 uMd,uMr,uMu; uniform float uMs,uMk,uMt;
+  vec3 moon(vec3 V){
+    vec3 R=vec3(-V.x,V.y,-V.z); vec2 q=vec2(dot(R,uMr),dot(R,uMu))/uMs; float far=dot(q,q);
+    if(uMk<=0.||far>=18.||dot(R,uMd)<=0.)return vec3(0.);
+    vec3 m=vec3(.30,.22,.62)*.34*exp(-far*.30);
+    if(far<1.4){
+      q.x+=(ns(vec2(q.y*9.+uMt*.35,q.x*1.5))-.5)*.16;
       float disc=smoothstep(1.06,.96,length(q)),bite=smoothstep(.80,.88,length(q-vec2(.42,.2)));
-      mo=(vec3(.80,.72,1.)*disc*bite*(.72+.28*ns(vec2(q.x*2.,q.y*14.-uT*.5)))+vec3(.30,.22,.62)*.34*exp(-dot(q,q)*.30))*uMk;
+      m+=vec3(.80,.72,1.)*disc*bite*(.72+.28*ns(vec2(q.x*2.,q.y*14.-uMt*.5)));
     }
+    return m*uMk;
+  }`;
+  const DARK_F = COMMON + MOONLIGHT + `in vec3 vW; in vec2 vU; out vec4 o; void main(){o=vec4(uFog+moon(normalize(uEye-vW)),1.);}`;   // the road where it's too far away to see
+  const FLOOR_F = COMMON + MOONLIGHT + `in vec3 vW; in vec2 vU; uniform vec3 uTruck; out vec4 o;
+  void main(){
+    float a=away(vW),sh=1.; vec3 V=normalize(uEye-vW),mo=moon(V);
     if(a>=1.){o=vec4(uFog+mo,1.);return;}
+    if(vW.z<-3.||abs(vW.x-uTruck.x-.5)<5.&&vW.z<6.)sh=shade(vW,vec3(0,1,0));   // nothing else throws a shadow on the road
     float g=ns(vW.xz*21.),n=ns(vW.xz*2.3),road=smoothstep(7.3,7.15,vW.z)*smoothstep(-5.,-4.85,vW.z);
     vec2 j=(ns2(vW.xz*5.)-.5)*.03; vec3 N=normalize(vec3(j.x,1.,j.y)),R=reflect(-V,N);
     vec3 b=mix(vec3(.010,.009,.024),vec3(.017,.016,.026),road)*(.6+.8*g);
-    vec3 L=vec3(.55,.56,.95)*(.45+.9*shade(vW,vec3(0,1,0))),sp=vec3(0.);
-    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);vec3 k=uLc[i]/(1.+r2*uLp[i].w);l*=inversesqrt(r2);L+=k*2.2*l.y;float s=max(dot(R,l),0.);s*=s;float s8=s*s;s8*=s8;sp+=k*s8*s8*s8*s*.8;}   // to the power of 26
+    vec3 L=vec3(.55,.56,.95)*(.45+.9*sh),sp=vec3(0.);
+    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l),k=1./(1.+r2*uLp[i].w),n=inversesqrt(r2),s=max(dot(R,l)*n,0.);s*=s;float s8=s*s;s8*=s8;L+=uLc[i]*(k*n*2.2*l.y);sp+=uLc[i]*(k*s8*s8*s8*s*.8);}   // to the power of 26
     vec2 h=vW.xz-uTruck.xz-vec2(2.4,0.); if(h.x>0.)L+=vec3(1.,.86,.55)*26.*smoothstep(0.,1.6,h.x)*exp(-h.x*.2-h.y*h.y/(.35+.11*h.x*h.x));
     vec3 c=b*L+sp*(.35+.65*n);
     float paint=(step(fract(vW.x/4.),.55)*smoothstep(.13,.1,abs(vW.z-2.35))+smoothstep(.1,.07,abs(vW.z-6.8)))*road;
@@ -270,6 +280,12 @@
   void main(){vU=p*2.-1.;vC=c;vW=a.xyz;gl_Position=uVP*vec4(a.xyz+(uR*vU.x+uU*vU.y)*a.w*.5,1.);gl_Position.xy+=uShift*gl_Position.w;}`;
   const GLOW_F = COMMON + `in vec2 vU; in vec4 vC; in vec3 vW; out vec4 o; void main(){float r=max(0.,1.-length(vU));o=vec4(vC.rgb*r*r*r*.85*(1.-away(vW)),0.);}`;
 
+  // Opens or closes patches of the picture, see "Standing still".
+  const PATCH_V = `#version 300 es
+  layout(location=0) in vec2 p; layout(location=1) in vec4 a; void main(){gl_Position=vec4(mix(a.xy,a.zw,p),1.,1.);}`;
+  const PATCH_F = `#version 300 es
+  precision highp float; uniform vec3 uFog; out vec4 o; void main(){o=vec4(uFog,1.);}`;
+
   // All of them are prepared side by side, off to one side where the browser can, so the page doesn't freeze.
   const aside = gl.getExtension("KHR_parallel_shader_compile"), programs = [];
   const program = (v, f) => {
@@ -287,7 +303,7 @@
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace("[0]", ""); at[n] = gl.getUniformLocation(p, n); }
   };
   const mirrored = (src) => src.replace("#version 300 es", "#version 300 es\n#define MIRROR");
-  const box = program(BOX_V, BOX_F), mirror = program(mirrored(BOX_V), mirrored(BOX_F)), depth = program(DEPTH_V, DEPTH_F), floor = program(FLAT_V, FLOOR_F), paint = program(FLAT_V, PAINT_F), halo = program(GLOW_V, GLOW_F);
+  const box = program(BOX_V, BOX_F), mirror = program(mirrored(BOX_V), mirrored(BOX_F)), depth = program(DEPTH_V, DEPTH_F), floor = program(FLAT_V, FLOOR_F), dark = program(FLAT_V, DARK_F), paint = program(FLAT_V, PAINT_F), halo = program(GLOW_V, GLOW_F), patch = soft && program(PATCH_V, PATCH_F);
 
   const cube = [];
   for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
@@ -310,10 +326,12 @@
     set.from = from; gl.bindVertexArray(set.vao); gl.bindBuffer(gl.ARRAY_BUFFER, set.b);
     for (const [loc, size, off] of [[2, 3, 0], [3, 3, 3], [4, 3, 6], [5, 3, 9], [6, 4, 12]]) attr(loc, size, 16, from * 16 + off, 1);
   };
-  const still = boxes(world.f.subarray(0, world.n * 16)), moving = boxes(live.f, gl.DYNAMIC_DRAW);
+  const still = boxes(world.f.subarray(0, world.n * 16)), moving = boxes(live.f, gl.DYNAMIC_DRAW), some = soft && boxes(live.f, gl.DYNAMIC_DRAW);
   const quad = gl.createVertexArray(); gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); attr(0, 2, 2, 0, 0);
   const glowVao = gl.createVertexArray(); gl.bindVertexArray(glowVao); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); attr(0, 2, 2, 0, 0);
   const glowBuf = buffer(new Float32Array(8 * 400), gl.DYNAMIC_DRAW); attr(1, 4, 8, 0, 1); attr(2, 4, 8, 4, 1);
+  const patchVao = gl.createVertexArray(); gl.bindVertexArray(patchVao); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); attr(0, 2, 2, 0, 0);
+  const patchBuf = buffer(new Float32Array(4), gl.DYNAMIC_DRAW); attr(1, 4, 4, 0, 1);
 
   const SM = 2048, shTex = gl.createTexture(), shFb = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, shTex);
@@ -384,13 +402,110 @@
   const moonWide = moonAt(0.4, -0.3), moonTall = moonAt(0.66, -0.055);
   const FOG = [10 / 255, 9 / 255, 24 / 255];
   const canvas = gl.canvas;
-  let quality = 1, settled = false, slow = 1, was = 0, since = 0, dirty = true, P = 0, prevX = 0, speed = 0, last = 0, clock = 4;
+  let quality = 1, settled = false, slow = 1, slowest = 0, since = 0, dirty = true, P = 0, prevX = 0, speed = 0, last = 0, clock = 4;
   const stopX = (i) => (i <= 0 ? -5 : (i - 1) * GAP), roadX = (p) => { const i = Math.min(count - 2, Math.floor(p)); return lerp(stopX(i), stopX(i + 1), p - i); };
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(devicePixelRatio || 1, innerWidth < 900 ? 2 : 1.5, Math.sqrt(4e6 / (w * h))) * quality;   // 4 million dots is plenty, even on a 4K screen
     const x = Math.round(w * d), y = Math.round(h * d);
     if (canvas.width !== x || canvas.height !== y) { canvas.width = x; canvas.height = y; }
+  }
+
+  /* ---------- Standing still ---------- */
+
+  // Where the processor has to do the drawing, the browser keeps the last picture, and while the truck stands still
+  // only the squares where something moves are drawn again. It comes to the same picture for a fraction of the work.
+  const SIDE = 8, HIDDEN = 1, LOST = 2, prior = { boxes: new Float32Array(0), glow: [], beat: 0, view: null };
+  let picked = new Float32Array(0);
+  function moved(VP, shift, SVP, view, eye, dist, fogL, fogR, near, from, many, moon, beat) {
+    const w = canvas.width / 2, h = canvas.height / 2, wide = Math.ceil(canvas.width / SIDE), high = Math.ceil(canvas.height / SIDE), on = new Uint8Array(wide * high), sun = [1e9, 1e9, -1e9, -1e9];
+    const along = (M, k, x, y, z) => M[k] * x + M[k + 4] * y + M[k + 8] * z;
+    // How far a box reaches from its middle, along one row of a matrix. up = -1 is its reflection.
+    const reach = (M, k, f, i, up = 1) => (Math.abs(along(M, k, f[i], f[i + 1] * up, f[i + 2])) + Math.abs(along(M, k, f[i + 3], f[i + 4] * up, f[i + 5])) + Math.abs(along(M, k, f[i + 6], f[i + 7] * up, f[i + 8]))) / 2;
+    // The squares around a place in the world: first and last column, first and last row.
+    const squares = (x, y, z, dx, dy, dw, edge) => {
+      const W = along(VP, 3, x, y, z) + VP[15], px = (along(VP, 0, x, y, z) + VP[12]) / W, py = (along(VP, 1, x, y, z) + VP[13]) / W, X = (px + shift[0] + 1) * w, Y = (py + shift[1] + 1) * h, a = ((dx + Math.abs(px) * dw) / (W - dw)) * w + edge, b = ((dy + Math.abs(py) * dw) / (W - dw)) * h + edge;
+      return [Math.max(0, Math.floor((X - a) / SIDE)), Math.min(wide - 1, Math.floor((X + a) / SIDE)), Math.max(0, Math.floor((Y - b) / SIDE)), Math.min(high - 1, Math.floor((Y + b) / SIDE))];
+    };
+    const inSun = (f, i) => [0, 1].flatMap((k) => { const at = along(SVP, k, f[i + 9], f[i + 10], f[i + 11]) + SVP[12 + k], d = reach(SVP, k, f, i); return [((at - d + 1) * SM) / 2, ((at + d + 1) * SM) / 2]; });
+    // Worked out once per view: the squares where a plot hides the road and its reflections, those lost in the dark,
+    // and where every box that stands still shows up: in the picture, in the road, and in the sun's view.
+    if (!prior.view) {
+      const t = tan(FOV / 2), z = [view.m[2], view.m[6], view.m[10]], no = new Uint8Array(wide * high), spots = new Int16Array(many * 12);
+      const corner = Array.from({ length: (wide + 1) * (high + 1) }, (_, n) => {
+        const X = (((n % (wide + 1)) * SIDE) / w - 1 - shift[0]) * t * (w / h), Y = ((Math.floor(n / (wide + 1)) * SIDE) / h - 1 - shift[1]) * t, d = [0, 1, 2].map((k) => view.x[k] * X + view.y[k] * Y - z[k]);
+        if (d[1] >= 0) return [-1, 0];
+        const gx = eye[0] - (d[0] * eye[1]) / d[1], gz = eye[2] - (d[2] * eye[1]) / d[1], far = gx - eye[0] + back[0] * cos(PITCH) * dist;
+        return [near.findIndex((s) => Math.abs(gx - s.x) < 9.4 && gz > FRONT - 14.4 && gz < FRONT + 0.4), Math.max(ramp(...fogR, far - 0.5), ramp(...fogL, -far))];
+      });
+      for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+        const n = y * (wide + 1) + x, all = [corner[n], corner[n + 1], corner[n + wide + 1], corner[n + wide + 2]];
+        no[y * wide + x] = (all[0][0] >= 0 && all.every((c) => c[0] === all[0][0]) && HIDDEN) | (all.every((c) => c[1] > 0.995) && LOST);
+      }
+      for (let j = 0; j < many; j++) {
+        const i = (from + j) * 16, f = world.f, x = f[i + 9], y = f[i + 10], z = f[i + 11];
+        spots.set(squares(x, y, z, reach(VP, 0, f, i), reach(VP, 1, f, i), reach(VP, 3, f, i), 1), j * 12);
+        spots.set(squares(x, -y, z, reach(VP, 0, f, i, -1), reach(VP, 1, f, i, -1), reach(VP, 3, f, i, -1), 1), j * 12 + 4);
+        spots.set(inSun(f, i).map((v) => clamp(v, -30000, 30000)), j * 12 + 8);
+      }
+      prior.view = { no, spots };
+    }
+    const { no, spots } = prior.view;
+    const mark = ([a, b, c, d], skip = 0) => { for (; c <= d; c++) for (let n = c * wide + a; n <= c * wide + b; n++) if (!(no[n] & skip)) on[n] = 1; };
+
+    // A box shows up in three places: itself, its reflection, and its shadow, somewhere on the way down to the road.
+    const box = (f, i, shadow, skip = 0) => {
+      const x = f[i + 9], y = f[i + 10], z = f[i + 11], tall = (Math.abs(f[i + 1]) + Math.abs(f[i + 4]) + Math.abs(f[i + 7])) / 2, drop = shadow ? (y + tall) / SUN[1] : 0;
+      for (const up of [1, -1]) {
+        const dx = reach(VP, 0, f, i, up), dy = reach(VP, 1, f, i, up), dw = reach(VP, 3, f, i, up), steps = Math.ceil((drop * hypot(along(VP, 0, SUN[0], SUN[1] * up, SUN[2]) * w, along(VP, 1, SUN[0], SUN[1] * up, SUN[2]) * h)) / dist / SIDE);
+        for (let n = 0; n <= steps; n++) {
+          const s = n && (drop * n) / steps, Y = y - SUN[1] * s;
+          mark(squares(x - SUN[0] * s, Y * up, z - SUN[2] * s, dx, dy, dw, n ? 11 : 2), up < 0 && Y > tall ? HIDDEN : skip);
+        }
+      }
+      if (shadow) { const [a, b, c, d] = inSun(f, i); sun[0] = Math.min(sun[0], a); sun[1] = Math.min(sun[1], c); sun[2] = Math.max(sun[2], b); sun[3] = Math.max(sun[3], d); }
+    };
+    const was = prior.boxes, now = live.f, count = live.n * 16;
+    for (let i = 0; i < Math.max(count, was.length); i += 16) {
+      let same = i < count && i < was.length && now[i + 15] !== 3;
+      for (let k = 0; same && k < 16; k++) same = now[i + k] === was[i + k];
+      if (!same) { if (i < was.length) box(was, i, was[i + 15] !== 1); if (i < count) box(now, i, now[i + 15] !== 1); }
+    }
+    const spot = (x, y, z, r, edge) => mark(squares(x, y, z, (r * h) / w / tan(FOV / 2), r / tan(FOV / 2), 0, edge));
+    for (let i = 0; i < Math.max(live.glow.length, prior.glow.length); i += 8) if ([0, 1, 2, 3, 4, 5, 6].some((k) => live.glow[i + k] !== prior.glow[i + k])) for (const g of [prior.glow, live.glow]) if (i < g.length) spot(g[i], g[i + 1], g[i + 2], g[i + 3] / 2, 2);
+    if (beat !== prior.beat) {
+      for (const s of near) for (const i of s.water) box(world.f, i * 16, false, world.f[i * 16 + 4] < 0.2 ? LOST : 0);
+      if (moon) spot(...moon, 0);
+    }
+
+    // Neighbouring squares become one patch: left, bottom, right and top, from -1 to 1.
+    const patches = [], frame = [wide, high, 0, 0]; let above = [];
+    for (let y = 0; y < high; y++) {
+      const here = [];
+      for (let x = 0; x < wide; x++) if (on[y * wide + x]) {
+        let e = x; while (e < wide && on[y * wide + e]) e++;
+        const p = above.find((q) => q[0] === x && q[2] === e) || (patches.push([x, y, e, y]), patches[patches.length - 1]);
+        p[3] = y + 1; here.push(p); frame[0] = Math.min(frame[0], x); frame[1] = Math.min(frame[1], y); frame[2] = Math.max(frame[2], e); frame[3] = y + 1; x = e;
+      }
+      above = here;
+    }
+    if (!patches.length) return null;
+
+    // Of the boxes that stand still, only those that show up in a patch, in the road there, or in the sun's way are needed.
+    const row = wide + 1, counted = (off) => {   // how many squares are on, up to here
+      const sum = new Int32Array(row * (high + 1));
+      for (let y = 0; y < high; y++) for (let x = 0, n = 0; x < wide; x++) { n += on[y * wide + x] && !(no[y * wide + x] & off); sum[(y + 1) * row + x + 1] = sum[y * row + x + 1] + n; }
+      return (k) => { const [a, b, c, d] = [spots[k], spots[k + 1] + 1, spots[k + 2], spots[k + 3] + 1]; return a < b && c < d && sum[d * row + b] - sum[c * row + b] - sum[d * row + a] + sum[c * row + a] > 0; };
+    };
+    const shows = counted(0), mirrors = counted(HIDDEN), q = spots;
+    if (picked.length < many * 48) picked = new Float32Array(many * 48);
+    const lists = []; let n = 0;
+    for (const wanted of [shows, (k) => mirrors(k + 4), (k) => q[k + 8] < sun[2] + 4 && q[k + 9] > sun[0] - 4 && q[k + 10] < sun[3] + 4 && q[k + 11] > sun[1] - 4]) {
+      const start = n;
+      for (let j = 0; j < many; j++) if (wanted(j * 12)) picked.set(world.f.subarray((from + j) * 16, (from + j) * 16 + 16), n++ * 16);
+      lists.push([start, n - start]);
+    }
+    return { patches: new Float32Array(patches.flatMap(([a, b, c, d]) => [(a * SIDE) / w - 1, (b * SIDE) / h - 1, (c * SIDE) / w - 1, (d * SIDE) / h - 1])), frame: [frame[0] * SIDE, frame[1] * SIDE, (frame[2] - frame[0]) * SIDE, (frame[3] - frame[1]) * SIDE], sun, lists, boxes: picked.subarray(0, n * 16) };
   }
 
   // Text fades before it can slide over the header or the route.
@@ -413,18 +528,21 @@
   function frame(now) {
     asked = 0;
     const gap = now - last, goal = want();
-    if (gap < (frame.drove || dirty || goal !== frame.goal ? 10 : 30)) return next();   // a fast screen doesn't need every refresh
+    if (gap < (!frame.drove && !dirty && goal === frame.goal ? 30 : soft ? 16 : 10)) return next();   // a fast screen doesn't need every refresh
     last = now;
     const dt = gap > 250 ? 0.016 : Math.min(0.05, gap / 1000);
     // On a slow graphics chip, draw fewer dots. If that changes nothing, something else sets the speed (a battery saver, say), so go back.
     if (gap < 250 && !settled) {
-      slow += (gap / (frame.drove ? 16.7 : 33.4) - slow) * 0.05; since += gap;
-      if (since > 1500 && quality < 0.55) { settled = true; if (slow > was * 0.9) { quality = 1; dirty = true; } }
-      else if (since > 1500 && slow > 1.55) { if (quality === 1) was = slow; quality *= 0.8; since = 0; slow = 1; dirty = true; }
+      slow += (gap / (frame.drove && !soft ? 16.7 : 33.4) - slow) * 0.05; since += gap;   // a processor may take its time: better a little slower than less sharp
+      if (since > 1500 && quality < 0.55) { settled = true; if (slow > slowest * 0.9) { quality = 1; dirty = true; } }
+      else if (since > 1500 && slow > 1.55) { if (quality === 1) slowest = slow; quality *= 0.8; since = 0; slow = 1; dirty = true; }
     }
     if (goal !== frame.goal) fade((frame.goal = goal));
-    P = reduce ? goal : Math.abs(goal - P) < 0.0004 ? goal : P + (goal - P) * (1 - Math.exp(-dt * 4.6));
-    const drive = P !== goal || P !== frame.p || Math.abs(speed) > 0.05;
+    // The truck chases the scroll position, then brakes evenly to a stop instead of creeping the last bit.
+    const far = Math.abs(goal - P), step = Math.max(far * (1 - Math.exp(-dt * 4.6)), Math.sqrt(far * 1.2) * dt);
+    P = reduce || far <= step ? goal : P + Math.sign(goal - P) * step;
+    const drive = P !== goal || P !== frame.p || Math.abs(speed) > 1;
+    if (!drive) speed = 0;
     const rest = reduce || Lunate.dialog.open || performance.now() - used > (front ? REST : BEHIND);
     pace = clamp(pace + (rest ? -dt / 1.2 : dt / 0.5));
     clock += dt * ramp(0, 1, pace);
@@ -434,10 +552,11 @@
   }
 
   function draw(dt) {
+    const kept = soft && !dirty && frame.shown === P;   // the last picture had the same view
     if (dirty) resize();
     dirty = false;
     const i = Math.min(count - 2, Math.floor(P)), f = P - i, x = roadX(P), t = clock;
-    speed = reduce ? 0 : lerp(speed, (x - prevX) / dt, 0.2); prevX = x;
+    speed = reduce ? 0 : lerp(speed, (x - prevX) / dt, 1 - Math.exp(-dt * 13.4)); prevX = x;
     const aspect = canvas.width / canvas.height, tall = aspect < 1, th = tan(FOV / 2), intro = clamp(1 - P);
     const travel = i > 0 ? sin(f * PI) * 0.16 : 0, zoom = 1 + travel + intro * (tall ? 0.34 : 0.62);
     const dist = Math.max((tall ? 19.6 : 32.5) / (2 * th * aspect), (tall ? 33 : 21.2) / (2 * th)) * zoom;
@@ -450,8 +569,20 @@
     // Only the stops in sight, and those just to the left whose shadows still reach in.
     const near = stops.filter((s) => s.x - x < fogR[1] + 10 && x - s.x < fogL[1] + 17), from = near[0].from, many = near[near.length - 1].to - from;
     live.clear();
-    near.forEach((s) => Math.abs(s.x - x) < 24 + intro * 26 && s.scene.live(kit(live, s.P), t));
+    // Water, the moon's ripples and the northern lights are slow: without a graphics chip, 8 steps a second will do.
+    const beat = soft ? Math.floor(t * 8) / 8 : t;
+    near.forEach((s) => Math.abs(s.x - x) < 24 + intro * 26 && s.scene.live(kit(live, s.P), t, beat));
     const tx = x + (tall ? 0.4 : 3.4); truck(tx, 4.75, speed, t);
+
+    const mn = tall ? moonTall : moonWide, MOON = 0.066;
+    let part = null;
+    if (kept) {
+      const k = eye[1] / mn.d[1], moon = !tall && [eye[0] + mn.d[0] * k, 0, eye[2] + mn.d[2] * k, 1.25 * MOON * k];   // where it lies on the road, and its size there
+      part = moved(VP, shift, SVP, view, eye, dist, fogL, fogR, near, from, many, moon, beat);
+    } else prior.view = null;
+    if (soft) { prior.boxes = live.f.slice(0, live.n * 16); prior.glow = [...live.glow]; prior.beat = beat; }
+    if (kept && !part) return;   // nothing moved
+
     gl.bindBuffer(gl.ARRAY_BUFFER, moving.b);
     gl.bufferData(gl.ARRAY_BUFFER, live.f.subarray(0, live.n * 16), gl.DYNAMIC_DRAW);
 
@@ -460,32 +591,51 @@
     const use = (pr) => {
       const a = pr.at; gl.useProgram(pr.p);
       gl.uniformMatrix4fv(a.uVP, false, VP); gl.uniform2fv(a.uShift, shift); gl.uniform3fv(a.uEye, eye); gl.uniform3fv(a.uSun, SUN); gl.uniform3fv(a.uFoc, foc); gl.uniform3fv(a.uFog, FOG); gl.uniform2fv(a.uFogR, fogR); gl.uniform2fv(a.uFogL, fogL);
-      gl.uniformMatrix4fv(a.uSVP, false, SVP); gl.uniform1i(a.uSh, 0); gl.uniform4fv(a.uLp, lp); gl.uniform3fv(a.uLc, lc); gl.uniform1f(a.uT, t); gl.uniform1i(a.uNs, 2);
+      gl.uniformMatrix4fv(a.uSVP, false, SVP); gl.uniform1i(a.uSh, 0); gl.uniform4fv(a.uLp, lp); gl.uniform3fv(a.uLc, lc); gl.uniform1f(a.uT, beat); gl.uniform1i(a.uNs, 2);
       return a;
     };
-    aim(still, from);
-    const drawBoxes = () => { gl.bindVertexArray(moving.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, live.n); gl.bindVertexArray(still.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, many); };
+    if (part) { gl.bindBuffer(gl.ARRAY_BUFFER, some.b); gl.bufferData(gl.ARRAY_BUFFER, part.boxes, gl.DYNAMIC_DRAW); }
+    const drawBoxes = (list, between = () => {}) => {
+      const set = part ? some : still, [start, n] = part ? part.lists[list] : [from, many];
+      gl.bindVertexArray(moving.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, live.n); between();
+      aim(set, start); gl.bindVertexArray(set.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, n);
+    };
 
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shFb); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(depth.p); gl.uniformMatrix4fv(depth.at.uSVP, false, SVP); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); drawBoxes(); gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shFb); gl.viewport(0, 0, SM, SM);
+    if (part) { const [a, b, c, d] = part.sun; gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(a) - 3, Math.floor(b) - 3, Math.max(0, c - a + 7), Math.max(0, d - b + 7)); }
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(depth.p); gl.uniformMatrix4fv(depth.at.uSVP, false, SVP); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); gl.uniform1i(depth.at.uLive, 1); drawBoxes(2, () => gl.uniform1i(depth.at.uLive, 0)); gl.disable(gl.POLYGON_OFFSET_FILL);
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...FOG, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...FOG, 1);
+    if (part) {   // everything counts as covered, except for the patches
+      gl.scissor(...part.frame); gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1);
+      gl.useProgram(patch.p); gl.uniform3fv(patch.at.uFog, FOG); gl.depthFunc(gl.ALWAYS);
+      gl.bindVertexArray(patchVao); gl.bindBuffer(gl.ARRAY_BUFFER, patchBuf); gl.bufferData(gl.ARRAY_BUFFER, part.patches, gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, part.patches.length / 4);
+      gl.depthFunc(gl.LESS);
+    } else gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shTex);
     // The boxes first, then their reflections and the road: whatever the boxes cover is never worked out.
-    use(box); drawBoxes();
-    use(mirror); gl.frontFace(gl.CW); drawBoxes(); gl.frontFace(gl.CCW);
+    use(box); drawBoxes(0);
+    use(mirror); gl.frontFace(gl.CW); drawBoxes(1); gl.frontFace(gl.CCW);
 
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); gl.disable(gl.CULL_FACE);
-    let a = use(floor); gl.uniform4f(a.uRect, x - 220, -190, x + fogR[1], 60); gl.uniform1f(a.uY, 0); gl.uniform3f(a.uTruck, tx, 0, 4.75); const mn = tall ? moonTall : moonWide; gl.uniform3fv(a.uMd, mn.d); gl.uniform3fv(a.uMr, mn.r); gl.uniform3fv(a.uMu, mn.u); gl.uniform1f(a.uMs, 0.066); gl.uniform1f(a.uMk, tall ? 0 : clamp(count - 1.35 - P) );
-    gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    a = use(paint); gl.uniform1i(a.uTex, 1); gl.uniform1f(a.uY, 0.012); gl.depthMask(false); gl.activeTexture(gl.TEXTURE1);
+    const road = (pr, x0, z0, x1, z1) => {
+      const a = use(pr); gl.uniform4f(a.uRect, x0, z0, x1, z1); gl.uniform1f(a.uY, 0); gl.uniform3f(a.uTruck, tx, 0, 4.75);
+      gl.uniform1f(a.uMt, beat); gl.uniform3fv(a.uMd, mn.d); gl.uniform3fv(a.uMr, mn.r); gl.uniform3fv(a.uMu, mn.u); gl.uniform1f(a.uMs, MOON); gl.uniform1f(a.uMk, tall ? 0 : clamp(count - 1.35 - P));
+      gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    // Beyond the lights, to the left and at the back, there's only the moon, and on a tall screen not even that.
+    const left = x - fogL[1], right = x + fogR[1], rear = -19 - fogR[1] / 0.7;
+    if (!tall) { road(dark, x - 220, -190, left, 60); road(dark, left - 1, -190, right, rear + 1); }
+    road(floor, left - 1, rear, right, 60);
+    let a = use(paint); gl.uniform1i(a.uTex, 1); gl.uniform1f(a.uY, 0.012); gl.depthMask(false); gl.activeTexture(gl.TEXTURE1);
     for (const s of near) if (s.g && nameTex.has(s.g.slug)) { gl.bindTexture(gl.TEXTURE_2D, nameTex.get(s.g.slug)); gl.uniform4f(a.uRect, s.x - 10.6, -4.35, s.x + 4.6, 1.75); gl.uniform3f(a.uTint, 0.95, 0.9, 0.78); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 
     gl.blendFunc(gl.ONE, gl.ONE);
     const gd = new Float32Array([...world.glow, ...live.glow].slice(0, 3200)); a = use(halo); gl.uniform3fv(a.uR, view.x); gl.uniform3fv(a.uU, view.y);
     gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf); gl.bufferData(gl.ARRAY_BUFFER, gd, gl.DYNAMIC_DRAW); gl.bindVertexArray(glowVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gd.length / 8);
-    gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
 
     if (frame.shown === P) return;
     const at = Math.round((frame.shown = P)) - 1;
