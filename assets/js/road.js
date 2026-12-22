@@ -45,9 +45,9 @@
     main.children[clamp(Math.round(want()) + (e.key === "ArrowRight" ? 1 : -1), 0, count - 1)].scrollIntoView();
   });
 
-  // Let the browser show the text before the heavy part starts.
+  // Wait until the headline is really on the screen: setting up the 3D keeps the graphics chip busy for a moment.
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-  await Promise.race([new Promise((r) => requestAnimationFrame(() => setTimeout(r))), pause(200)]);
+  await Promise.race([new Promise((r) => new PerformanceObserver(r).observe({ type: "paint", buffered: true })), pause(300)]);
 
   const gl = $("#gl").getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" });
   if (!gl) {

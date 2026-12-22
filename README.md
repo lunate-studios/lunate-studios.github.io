@@ -6,12 +6,12 @@ Scroll to drive past a small 3D scene for every game. It's plain HTML, CSS and J
 
 | File | What it holds |
 |---|---|
-| `index.html` | The page and its layout |
+| `index.html` | The page and all of its styles, kept in one file so the headline shows sooner |
 | `assets/js/games.js` | The game list: names, links, text, pictures and colours |
 | `assets/js/stats.js` | Play counts from Roblox (made by `tools/update-stats.mjs`, not by hand) |
 | `assets/js/road-scenes.js` | The 3D scene for each game |
 | `assets/js/road.js` | The road, the truck, the camera and the drawing |
-| `assets/js/site.js`, `assets/css/site.css` | The game popup and shared styles |
+| `assets/js/site.js` | The game popup |
 | `assets/fonts/` | The two fonts, Unbounded and Manrope, each with its license. Unbounded only has weights 800 to 900 here, to keep it small |
 | `1-night-road.html` | Forwards an old link to the front page |
 
