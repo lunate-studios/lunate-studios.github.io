@@ -51,15 +51,17 @@ window.Lunate = (() => {
   let pushed = false;
   history.scrollRestoration = "manual";
 
+  const thumbs = (g) =>
+    `<div class="g-thumbs">${g.images
+      .map((im, i) => `<button type="button" data-i="${i}" aria-label="Screenshot ${i + 1} of ${g.images.length}" aria-current="${!i}"><img src="${esc(im.src.replace(".webp", "-small.webp"))}" onerror="this.onerror=null;this.src='${esc(im.src)}'" alt="" width="128" height="72" decoding="async"></button>`)
+      .join("")}</div>`;
   function fill(g) {
     dlg.style.setProperty("--accent", g.accent);
     dlg.innerHTML = `
       <button class="g-close" type="button" aria-label="Close">&#x2715;</button>
       <div class="g-art">
         <img class="g-main" src="${esc(g.images[0].src)}" alt="${esc(g.images[0].alt)}" width="768" height="432">
-        <div class="g-thumbs">${g.images
-          .map((im, i) => `<button type="button" data-i="${i}" aria-label="Screenshot ${i + 1} of ${g.images.length}" aria-current="${!i}"><img src="${esc(im.src.replace(".webp", "-small.webp"))}" onerror="this.onerror=null;this.src='${esc(im.src)}'" alt="" width="128" height="72" decoding="async"></button>`)
-          .join("")}</div>
+        ${g.images.length > 1 ? thumbs(g) : ""}
       </div>
       <div class="g-text">
         <h2 id="g-title">${esc(g.name)}</h2>
