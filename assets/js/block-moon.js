@@ -13,8 +13,7 @@
 
   /* ---------- The page ---------- */
 
-  const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-  $("h1").innerHTML = `${words[games.length] || games.length} Roblox games.<br>Over ${floor(totalPlays / 1e6)} million plays.`;
+  $("h1").innerHTML = `Roblox games with <br>over ${floor(totalPlays / 1e6)} million plays`;
   const split = (name) => {
     const out = [];
     for (const w of name.split(" ")) {

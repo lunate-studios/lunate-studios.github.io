@@ -14,8 +14,8 @@
   const millions = Math.floor(totalPlays / 1e6);
   main.innerHTML =
     `<section id="start" style="--img:url(${games[0].images[0].src})"><div class="panel wide">
-      <h1>Eight games. One road.</h1>
-      <p>Lunate Studios makes Roblox games about satisfying jobs, real physics and big upgrades. Over ${millions} million plays so far.</p>
+      <h1>Lunate <br>Studios</h1>
+      <p>Roblox games about satisfying jobs, real physics and big upgrades. Over ${millions} million plays so far.</p>
       <a class="drive" href="#${games[0].slug}">Scroll to drive <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 13l7 7 7-7"/></svg></a>
     </div></section>` +
     games
@@ -31,7 +31,6 @@
       <p>The Lunate Studios community on Roblox gets new games and updates first. The code for ${Lunate.codeFor} games is public on GitHub.</p>
       <div class="row"><a class="btn btn-main" href="${esc(site.communityUrl)}" target="_blank" rel="noopener">Join on Roblox</a><a class="btn btn-line" href="${esc(site.githubUrl)}" target="_blank" rel="noopener">Read the code</a></div>
       <p style="color:var(--muted);font-size:.86rem">Play counts come from Roblox, last updated ${updated}.</p></div></section>`;
-  document.querySelector("h1").textContent = `${["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"][games.length] || games.length} games. One road.`;
 
   const route = $(".route ol");
   route.style.setProperty("--n", games.length);

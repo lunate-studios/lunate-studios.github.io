@@ -3,8 +3,7 @@
   "use strict";
   const { games, compact, esc, reduce, totalPlays, members, updated, playLink, site, openGame } = Lunate;
   const $ = (s, r = document) => r.querySelector(s);
-  const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-  $("h1").innerHTML = `${words[games.length] || games.length} Roblox games. Over ${Math.floor(totalPlays / 1e6)} million plays. <span>Pick one.</span>`;
+  $("h1").textContent = `Roblox games with over ${Math.floor(totalPlays / 1e6)} million plays`;
   $(".small").textContent = `Play counts come from Roblox, last updated ${updated}.`;
 
   /* ---------- Stretched type: every word is its own SVG, cropped to the ink of the letters.
