@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pick a look for Lunate Studios</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Unbounded:wght@800;900&display=swap">
+  <link rel="stylesheet" href="assets/css/shared.css">
+  <style>
+    body { padding: clamp(28px, 6vh, 64px) clamp(18px, 4vw, 56px) 60px; }
+    h1 { font-size: clamp(1.8rem, 4.4vw, 3.6rem); font-weight: 900; margin-bottom: clamp(24px, 5vh, 48px); }
+    .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: clamp(20px, 2.4vw, 36px); }
+    .picks a { text-decoration: none; display: grid; gap: 14px; align-content: start; }
+    .picks img { width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; border-radius: 18px; transition: transform 0.25s ease-out; }
+    @media (hover: hover) { .picks a:hover img { transform: scale(1.02); } }
+    .picks h2 { font-size: 1.35rem; }
+    .picks p { color: var(--muted); max-width: 34ch; }
+    @media (prefers-reduced-motion: reduce) { .picks img { transition: none; } }
+  </style>
+</head>
+<body>
+  <h1>Pick a look.</h1>
+  <main class="picks">
+    <a href="1-night-road.html"><img src="previews/1-night-road.webp" alt="A block-built house beside a wet night road, with a truck driving past" width="1440" height="900">
+      <h2>1. Night road</h2><p>Scroll to drive past a small 3D scene for every game. Everything in it moves.</p></a>
+    <a href="2-big-type.html"><img src="previews/2-big-type.webp" alt="Eight bright bands with huge stretched game names" width="1440" height="900">
+      <h2>2. Big type</h2><p>Eight loud bands that open up. Further down, the games fall into a pit and you can throw them.</p></a>
+    <a href="3-block-moon.html"><img src="previews/3-block-moon.webp" alt="A moon made of blocks showing a game's art, pushing out of a yellow wall" width="1440" height="900">
+      <h2>3. Block moon</h2><p>A wall of sliding blocks with a moon that shows each game. The crescent is always the next one.</p></a>
+  </main>
+</body>
+</html>
