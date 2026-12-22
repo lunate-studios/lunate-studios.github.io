@@ -253,33 +253,6 @@ window.LUNATE = {
       ]
     },
     {
-      slug: "plane-duels",
-      name: "Plane Duels",
-      universeId: 10774050623,
-      placeId: 75896323389714,
-      repo: null,
-      genre: "Shooter",
-      accent: "#b18cff",
-      tagline: "Shoot down the King, take the crown, and hold on to it for as long as you can.",
-      description:
-        "A fast, top-down dogfight where the whole server hunts one pilot. The top scorer is the King, with a crown, extra health and a bounty on their head. Shoot them down and all of it is yours, until everyone turns on you.",
-      features: [
-        "Crates to grab before they sink: Scatter Cannon, Railgun, lock-on Rockets, Power Fist and Bombs",
-        "Whoever shot you down is marked, so you can get them back",
-        "A storm waiting outside the red border",
-        "Ranks from Cadet to Sky Legend and a weekly leaderboard",
-        "New planes and colours to unlock"
-      ],
-      images: [
-        { src: "assets/img/games/plane-duels/1.webp", alt: "The Plane Duels logo over two jets firing at each other above the sea" },
-        { src: "assets/img/games/plane-duels/2.webp", alt: "A jet flies into a dogfight with three others over islands" },
-        { src: "assets/img/games/plane-duels/3.webp", alt: "A jet fires at a target above an aircraft carrier" },
-        { src: "assets/img/games/plane-duels/4.webp", alt: "A plain jet at an airfield beside an upgraded one" },
-        { src: "assets/img/games/plane-duels/5.webp", alt: "A starter jet in a hangar beside one with blue engines" },
-        { src: "assets/img/games/plane-duels/6.webp", alt: "A basic jet beside the top jet" }
-      ]
-    },
-    {
       slug: "tiny-fishing",
       name: "Tiny Fishing",
       universeId: 10500548446,

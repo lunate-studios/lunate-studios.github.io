@@ -49,26 +49,6 @@ window.RoadScenes = (() => {
     k.b(x + 0.85, 4.12, z, 0.5, 0.18, 0.4, "#ffe2a0", 1);
     k.glow(x + 0.85, 4.1, z, 2.6, "#ffc766", 0.75);
   };
-  // a small fighter jet, nose along +x
-  const jet = (k, x, y, z, ry, bank, pitch, c, burn = 1, s = 1) => {
-    const j = k.at(x, y, z, ry, bank, pitch, s);
-    j.r(0.1, 0, 0, 2.7, 0.46, 0.62, c.body); j.r(1.65, -0.02, 0, 0.7, 0.32, 0.42, c.body); j.r(2.12, -0.04, 0, 0.42, 0.18, 0.22, c.trim);
-    j.r(0.75, 0.3, 0, 0.95, 0.28, 0.42, "#141c36", 0, 0, 0, 2); j.r(-0.35, 0.27, 0, 0.9, 0.14, 0.3, c.trim);
-    for (const d of [-1, 1]) {
-      j.r(-0.2, -0.03, d * 0.62, 1.8, 0.13, 0.72, c.wing); j.r(-0.45, -0.03, d * 1.16, 1.2, 0.11, 0.5, c.wing); j.r(-0.7, -0.03, d * 1.56, 0.7, 0.1, 0.4, c.trim);
-      j.r(-1.2, 0.5, d * 0.38, 0.72, 0.84, 0.11, c.trim, 0, d * 0.3); j.r(-1.3, 0, d * 0.76, 0.58, 0.09, 0.72, c.wing);
-      j.r(-1.36, 0.02, d * 0.2, 0.36, 0.36, 0.34, "#1c1e2c");
-      if (burn) j.r(-1.55 - burn * 0.4, 0.02, d * 0.2, burn * 0.95, 0.24, 0.24, c.fire, 0, 0, 0, 1);
-    }
-    if (burn) j.glow(-2, 0, 0, 2.6, c.fire, 0.85);
-  };
-  const crown = (k, x, y, z, s, turn) => {
-    const q = k.at(x, y, z, turn, 0, 0, s);
-    q.b(0, 0, 0, 1, 0.26, 1, "#ffc52e", 2);
-    for (let i = 0; i < 8; i++) { const a = (i * PI) / 4, u = i % 2 ? 0.55 : 0.42; q.b(cos(a) * u, 0.2, sin(a) * u, 0.24, i % 2 ? 0.56 : 0.36, 0.24, "#ffd84d", 1); }
-    for (const [a, b] of [[0.52, 0], [-0.52, 0], [0, 0.52], [0, -0.52]]) q.b(a, 0.06, b, 0.16, 0.16, 0.16, "#ff4f5e", 1);
-    q.glow(0, 0.3, 0, 3, "#ffcf4a", 0.9);
-  };
   const steps = (k, x, z, w, h, n, rock, snow, line = 0.55) => {
     for (let i = 0; i < n; i++) {
       const f = 1 - i / n, y = (i * h) / n;
@@ -598,68 +578,6 @@ window.RoadScenes = (() => {
         for (const [i, [px, pz, s]] of this.floes.entries()) { const y = 0.02 + sin(t * 1.1 + i * 2) * 0.06; k.r(px, y + 0.16, pz, 1.2 * s, 0.34, s, "#e3f3ff", i * 1.3 + sin(t * 0.3 + i) * 0.1); }
         // Aurora Peaks
         for (let i = 0; i < 15; i++) { const u = i / 14; k.glow(-8 + u * 16, 8.1 + sin(u * 7 + t * 0.5) * 0.9, -13.6, 4.6 + sin(u * 11 - t * 0.8) * 1.3, i % 5 > 2 ? "#7a5cff" : "#23e8a0", 0.32 + 0.16 * sin(u * 9 + t * 0.9)); }
-      },
-    },
-
-    /* ---------- Plane Duels: shoot down the King, become the King ---------- */
-    "plane-duels": {
-      ground: "#174f8c",
-      build(k) {
-        k.b(0, 0, -7, 18.2, 0.14, 14.2, "#1a78cc", 3);
-        const isle = (x, z, w, d, h) => { k.b(x, 0, z, w + 0.9, 0.28, d + 0.9, "#e2c98f"); k.b(x, 0.2, z, w, h, d, "#8b7a63"); k.b(x, 0.2 + h, z, w + 0.2, 0.34, d + 0.2, "#4fae49"); };
-        // the airfield
-        isle(-3.1, -4.1, 10, 5.8, 0.5);
-        const y = 1.04;
-        k.b(-3.1, y, -2.7, 9.8, 0.05, 2.1, "#2d3044"); for (let i = 0; i < 6; i++) k.b(-7.2 + i * 1.64, y + 0.04, -2.7, 0.9, 0.03, 0.16, "#ffffff");
-        for (let i = 0; i < 9; i++) for (const d of [-1.2, 1.2]) k.b(-7.7 + i * 1.15, y, -2.7 + d, 0.14, 0.16, 0.14, i % 2 ? "#ffd98a" : "#8fe3ff", 1);
-        for (let i = 0; i < 5; i++) k.b(-2.6, y + i * 0.42, -5.9, [3.7, 3.6, 3.2, 2.4, 1.3][i], 0.43, 1.9, i % 2 ? "#97a0b8" : "#858ea8");
-        k.b(-2.6, y, -4.93, 2.7, 1.5, 0.08, "#ffd28a", 1); for (const x of [-3.1, -2.1]) k.b(x, y, -4.88, 0.1, 1.5, 0.06, "#4a5068");
-        k.b(-6.6, y, -5.7, 1.1, 3.4, 1.1, "#e9edf7"); k.b(-6.6, y + 1.9, -5.7, 1.16, 0.3, 1.16, "#ff5d5d"); k.b(-6.6, y + 3.4, -5.7, 1.9, 0.22, 1.9, "#c3c9d8"); k.b(-6.6, y + 3.62, -5.7, 1.6, 0.8, 1.6, "#8fe3ff", 1); k.b(-6.6, y + 4.42, -5.7, 2, 0.24, 2, "#e9edf7"); k.b(-6.6, y + 4.66, -5.7, 0.1, 1, 0.1, "#c3c9d8");
-        jet(k, 0.5, y + 0.55, -5.2, -2.2, 0, 0, { body: "#c3c9d8", wing: "#a9b1c6", trim: "#8f98ae", fire: "#ffffff" }, 0, 0.8); for (const [x, z] of [[0.1, -5.6], [0.9, -5], [0.3, -4.8]]) k.b(x, y, z, 0.18, 0.4, 0.18, "#1c1a2b");
-        k.man(-0.9, y, -4.3, -0.5, CREW[1], { al: -2.8, ar: -0.3, s: 0.62 });
-        // islands
-        isle(5.6, -11.2, 5, 3.4, 1.2); for (const [x, z, s] of [[4.3, -11.7, 0.6], [6, -11.1, 0.75], [7.3, -11.9, 0.55]]) tree(k.at(x, 1.72, z), 0, 0, s);
-        isle(-5.6, -12, 3, 1.8, 0.8); tree(k.at(-5.4, 1.32, -12), 0, 0, 0.7);
-        for (let i = 0; i < 9; i++) k.r(3.2 + rnd() * 5, 0.25, -8.4 + rnd() * 1.6, 0.5 + rnd() * 0.6, 0.6 + rnd() * 0.5, 0.5 + rnd() * 0.5, pick(["#8f98ae", "#7a839b"]), rnd() * 3);
-        // the red border, with the storm outside it
-        for (const z of [-0.3, -13.7]) k.b(0, 0.16, z, 17.6, 0.1, 0.1, "#ff3547", 1);
-        for (const x of [-8.75, 8.75]) k.b(x, 0.16, -7, 0.1, 0.1, 13.4, "#ff3547", 1);
-        for (const [x, y2, w] of [[5.4, 5.6, 5.4], [7.2, 6.2, 3.2], [3.8, 6.2, 3.8], [5.6, 6.8, 3]]) k.b(x, y2, -16.4, w, 0.95, 2.2, "#4b4f74");
-        this.crates = [[3.4, -2.2, "#39d5ff"], [6.6, -3.4, "#ff5d5d"], [4.9, -5.6, "#ffb02e"], [7.6, -6.2, "#a06bff"]];
-      },
-      live(k, t) {
-        const H = 8, lag = 1.15, w = (PI * 2 + lag) / H, n = Math.floor(t / H), u = t - n * H, smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
-        const A = { body: "#dfe5f2", wing: "#b4bdd4", trim: "#3f74ff", fire: "#6f9bff" }, B = { body: "#ff5a4a", wing: "#d63a35", trim: "#ffd84d", fire: "#ffa02e" };
-        const loop = (a) => [1.6 + 6 * cos(a), 6.3 + 0.8 * sin(a * 2 + 0.6), -7.3 + 4.2 * sin(a)], lead = (v) => w * v + 1.36;
-        const king = (v) => loop(lead(v)), hunter = (v) => mix([1 - clamp(v / 1.9) ** 2 * 8, 1.6 + clamp((v - 1) / 1.4) ** 2 * 3, -2.7], loop(lead(v) - lag), smooth((v - 1.2) / 1.7));
-        const fly = (at, v, c, burn, s = 1) => {
-          const p = at(v), a = at(v - 0.04), b = at(v + 0.04), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ry = Math.atan2(-d[2], d[0]), in2 = (1.6 - p[0]) * sin(ry) + (-7.3 - p[2]) * cos(ry);
-          jet(k, ...p, ry, clamp(in2 / 3, -0.75, 0.75) * clamp((p[1] - 1.6) / 2), Math.atan2(d[1], hypot(d[0], d[2])), c, burn, s);
-          for (let i = 2; i < 16; i++) { const q = at(v - i * 0.055), g = 0.24 * (1 - i / 17); if (v - i * 0.055 > 0.6) for (const e of [-1, 1]) k.r(q[0] + sin(ry) * e * 0.5, q[1], q[2] + cos(ry) * e * 0.5, g, g, g, "#c9d6ff", i, i); }
-          return p;
-        };
-        const [top, low] = n % 2 ? [B, A] : [A, B], hit = 5.7, burn = 1 + 0.25 * sin(t * 40);
-        const h = fly(hunter, u, low, u < 0.2 ? 0 : burn);
-        if (u < hit) { const p = fly(king, u, top, burn); crown(k, p[0], p[1] + 1.15 + sin(t * 4) * 0.08, p[2], 1.05, t * 1.4); }
-        else {
-          const e = u - hit, p0 = king(hit), v0 = king(hit + 0.1).map((q, i) => (q - p0[i]) * 4.5), p = [p0[0] + v0[0] * e, p0[1] + 1.2 * e - 3.4 * e * e, p0[2] + v0[2] * e];
-          if (p[1] > 0.2) { jet(k, ...p, e * 4, e * 6, -0.7, top, 0); for (let i = 1; i < 12; i++) { const s = e - i * 0.07, g = 0.35 + i * 0.05; if (s > 0) k.r(p0[0] + v0[0] * s, p0[1] + 1.2 * s - 3.4 * s * s, p0[2] + v0[2] * s, g, g, g, i < 4 ? "#ff8a2e" : "#4a4c6b", i, i, 0, i < 4 ? 1 : 0); } }
-          else { const s = clamp(e - 1.55); if (s < 1) for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.5 + ((i * 7) % 5) / 6, g = 0.4 * (1 - s); k.r(p0[0] + v0[0] * 1.55 + cos(a) * 2 * s * r, 0.3 + 6 * s * r - 6 * s * s, p0[2] + v0[2] * 1.55 + sin(a) * 2 * s * r, g, g, g, i % 3 ? "#ffffff" : "#8fdcff", a, a, 0, 1); } }
-          const b = clamp(e / 0.8); if (b < 1) { for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 0.5 + ((i * 7) % 5) / 6, g = 0.7 * (1 - b) * (0.6 + (i % 3) * 0.3); k.r(p0[0] + cos(a) * 2.6 * b * r, p0[1] + sin(a * 1.7) * 2.4 * b * r, p0[2] + sin(a) * 2.6 * b * r, g, g, g, i % 3 ? "#ffb02e" : i % 2 ? "#fff1b8" : "#ff5d3c", a, a, a, 1); } k.glow(...p0, 9 * (1 - b * 0.5), "#ff9a3c", 1.5 * (1 - b)); }
-          const f = smooth(e / 1.9), c = mix([p0[0], p0[1] + 1.15, p0[2]], [h[0], h[1] + 1.15, h[2]], f); crown(k, c[0], c[1] + 2.4 * f * (1 - f), c[2], 1.05 + 0.5 * f * (1 - f) * 4 * 0.4, t * 1.4 + f * 6);
-        }
-        // a lock-on rocket, and tracers while it gets there
-        if (u > 3.9 && u < hit) { const f = (u - 3.9) / (hit - 3.9), at = (g) => loop(lead(3.9 + g * (hit - 3.9)) - lag * (1 - g) * 0.86), p = at(f), q = at(f + 0.03); k.rod(p, q.map((v, i) => v + (v - p[i]) * 1.2), 0.24, "#ffffff"); k.glow(...p, 2.4, "#ff7a2e", 1.1); for (let i = 1; i < 12; i++) if (f - i * 0.03 > 0) { const g = 0.16 + i * 0.022; k.r(...at(f - i * 0.03), g, g, g, i < 3 ? "#ffb02e" : "#8790ad", i, i, 0, i < 3 ? 1 : 0); } }
-        if (u > 3.1 && u < 5.4 && (u * 2.2) % 1 < 0.6) for (let i = 0; i < 4; i++) { const f = (t * 1.5 + i / 4) % 1, a = lead(u) - lag * (1 - f * 0.9), p = loop(a), q = loop(a + 0.05); k.rod(p, q, 0.09, "#ffe98a", 1); }
-        // crates: get there before they sink
-        this.crates.forEach(([x, z, c], i) => {
-          const f = (t * 0.13 + i * 0.27) % 1, up = clamp(f * 14) * (1 - clamp((f - 0.72) / 0.22)), b = 0.1 + sin(t * 2 + i) * 0.05; if (up < 0.04) return;
-          k.b(x, b, z, 1.05, 0.95 * up, 1.05, "#c98a4b"); k.b(x, b + 0.34 * up, z, 1.1, 0.28 * up, 1.1, c, 1); if (up > 0.5) { k.b(x, b + 0.95 * up, z, 0.5, 0.08, 0.5, c, 1); k.glow(x, 1, z, 2.6, c, 0.55 * up); }
-        });
-        const zap = (t * 0.31) % 1 < 0.05 || ((t * 0.31) % 1 > 0.08 && (t * 0.31) % 1 < 0.1);
-        for (let i = 0; i < 22; i++) k.b(3 + ((i * 7) % 22) * 0.23, 5.4 - ((t * 7 + i * 1.37) % 5.4), -15.6 - (i % 4) * 0.5, 0.05, 0.6, 0.05, "#7f9cff", 1);
-        if (zap) { let x = 8.6, y = 5.7; for (let i = 0; i < 4; i++) { const nx = 8.4 + ((i * 37) % 5 - 2) * 0.3, ny = y - 1.4; k.rod([x, y, -16], [nx, ny, -16], 0.15, "#eef3ff", 1); x = nx; y = ny; } k.glow(6.4, 6, -15.2, 11, "#aebcff", 1); }
-        const on = (t * 1.2) % 1 < 0.5; k.b(-6.6, 6.65, -5.7, 0.26, 0.26, 0.26, on ? "#ff3b3b" : "#5a1f2b", on ? 1 : 0); if (on) k.glow(-6.6, 6.8, -5.7, 2.2, "#ff4040", 0.9);
       },
     },
 
