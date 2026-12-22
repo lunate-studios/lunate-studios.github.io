@@ -27,5 +27,3 @@ The 3D needs WebGL 2. Without it, each stop shows the game's picture instead. Ev
 ## Going easy on batteries
 
 The 3D draws only the stops in sight. It draws at full speed while the truck drives, 30 times a second while it's parked, and not at all once nobody has touched the page for 15 seconds, when the popup is open, or when the window is behind another one. Any touch, scroll, key or mouse movement wakes it. The times are `REST` and `BEHIND` in `assets/js/road.js`.
-
-Some browsers have no graphics chip to draw with, for example when "Use graphics acceleration" is switched off in Chrome's settings. Then the processor has to work out every dot, which is slow and hot. The site notices (`soft` in `assets/js/road.js`), or sees that a computer can't keep up, and holds the scenes still: small pictures while the truck drives, one sharp picture when it stops, and nothing after that. To try it, start a browser with `--disable-gpu`.
