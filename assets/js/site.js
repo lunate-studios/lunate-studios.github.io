@@ -5,6 +5,14 @@ window.Lunate = (() => {
   const stats = window.LUNATE_STATS || { games: {} };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // Done once the web fonts are known to the page, or clearly aren't coming.
+  const sheet = document.querySelector("#fonts");
+  const fonts = new Promise((ok) => {
+    if (sheet.media !== "print") return ok();
+    for (const e of ["load", "error"]) sheet.addEventListener(e, ok);
+    setTimeout(ok, 8000);
+  });
+
   // Rounded down, so the site never overstates.
   const one = (x) => (Math.floor(x * 10 + 1e-9) / 10).toFixed(1).replace(/\.0$/, "");
   const compact = (n) =>
@@ -50,7 +58,7 @@ window.Lunate = (() => {
       <div class="g-art">
         <img class="g-main" src="${esc(g.images[0].src)}" alt="${esc(g.images[0].alt)}" width="768" height="432">
         <div class="g-thumbs">${g.images
-          .map((im, i) => `<button type="button" data-i="${i}" aria-label="Screenshot ${i + 1} of ${g.images.length}" aria-current="${!i}"><img src="${esc(im.src)}" alt="" width="128" height="72"></button>`)
+          .map((im, i) => `<button type="button" data-i="${i}" aria-label="Screenshot ${i + 1} of ${g.images.length}" aria-current="${!i}"><img src="${esc(im.src.replace(".webp", "-small.webp"))}" onerror="this.onerror=null;this.src='${esc(im.src)}'" alt="" width="128" height="72" decoding="async"></button>`)
           .join("")}</div>
       </div>
       <div class="g-text">
@@ -111,5 +119,5 @@ window.Lunate = (() => {
 
   // Not every game's code is public, so the wording follows the list.
   const open = games.filter((g) => g.repo).length, codeFor = open === games.length ? `all ${open}` : `${open} of the ${games.length}`;
-  return { codeFor, site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
+  return { codeFor, fonts, site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
 })();

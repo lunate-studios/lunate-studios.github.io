@@ -1,12 +1,19 @@
 /* Reset, buttons, brand and the game popup. */
+
+/* Stand-ins from the visitor's own computer, stretched to the width of the real fonts, so nothing jumps when those arrive. */
+@font-face { font-family: "Wide 1"; font-weight: 800 900; src: local("Arial Black"), local("Arial-Black"); size-adjust: 116%; }
+@font-face { font-family: "Wide 2"; font-weight: 800 900; src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("Roboto-Bold"); size-adjust: 133%; }
+@font-face { font-family: "Plain"; font-weight: 500; src: local("Arial"), local("ArialMT"), local("Roboto"), local("Roboto-Regular"); size-adjust: 104%; }
+@font-face { font-family: "Plain"; font-weight: 700 800; src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("Roboto-Bold"); }
+
 :root {
   color-scheme: dark;
   --bg: #0a0918;
   --ink: #fff;
   --muted: #bdb8dc;
   --accent: #f2c94c;
-  --display: "Unbounded", system-ui, sans-serif;
-  --body: "Manrope", system-ui, sans-serif;
+  --display: "Unbounded", "Wide 1", "Wide 2", system-ui, sans-serif;
+  --body: "Manrope", "Plain", system-ui, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 500 1rem/1.5 var(--body); -webkit-font-smoothing: antialiased; }

@@ -1,6 +1,8 @@
 /* The night road: a small WebGL2 renderer for boxes, with moonlight, shadows and a glossy black road
-   that reflects everything. No libraries. Scrolling the page drives the truck. */
-(() => {
+   that reflects everything. No libraries. Scrolling the page drives the truck.
+   To go easy on batteries it draws only the stops in sight, and only when something moves: every refresh
+   while driving, 30 pictures a second while parked, and none once nobody has touched the page for a while. */
+(async () => {
   "use strict";
   const { games, compact, esc, reduce, totalPlays, members, updated, playLink, site } = Lunate;
   const $ = (s) => document.querySelector(s);
@@ -10,14 +12,12 @@
 
   /* ---------- The page: one section per stop ---------- */
 
-  const main = $("#road");
-  const millions = Math.floor(totalPlays / 1e6);
-  main.innerHTML =
-    `<section id="start" style="--img:url(${games[0].images[0].src})"><div class="panel wide">
-      <h1>Lunate <br>Studios</h1>
-      <p>Roblox games about satisfying jobs, real physics and big upgrades. Over ${millions} million plays so far.</p>
-      <a class="drive" href="#${games[0].slug}">Scroll to drive <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 13l7 7 7-7"/></svg></a>
-    </div></section>` +
+  const main = $("#road"), first = $("#start");
+  first.style.setProperty("--img", `url(${games[0].images[0].src})`);
+  first.querySelector(".drive").href = "#" + games[0].slug;
+  $("#millions").textContent = Math.floor(totalPlays / 1e6);
+  main.insertAdjacentHTML(
+    "beforeend",
     games
       .map(
         (g) => `<section id="${g.slug}" style="--accent:${g.accent};--img:url(${g.images[0].src})">
@@ -30,7 +30,8 @@
     `<section id="join" style="--accent:#cbbcff"><div class="panel wide"><h2>Join ${compact(members)} players</h2>
       <p>The Lunate Studios community gets new games and updates first. The code for ${Lunate.codeFor} games is on GitHub.</p>
       <div class="row"><a class="btn btn-main" href="${esc(site.communityUrl)}" target="_blank" rel="noopener">Join on Roblox</a><a class="btn btn-line" href="${esc(site.githubUrl)}" target="_blank" rel="noopener">Read the code</a></div>
-      <p style="color:var(--muted);font-size:.86rem">Play counts from Roblox, ${updated}.</p></div></section>`;
+      <p style="color:var(--muted);font-size:.86rem">Play counts from Roblox, ${updated}.</p></div></section>`
+  );
 
   const route = $(".route ol");
   route.style.setProperty("--n", games.length);
@@ -44,7 +45,11 @@
     main.children[clamp(Math.round(want()) + (e.key === "ArrowRight" ? 1 : -1), 0, count - 1)].scrollIntoView();
   });
 
-  const gl = $("#gl").getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+  // Let the browser show the text before the heavy part starts.
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  await Promise.race([new Promise((r) => requestAnimationFrame(() => setTimeout(r))), pause(200)]);
+
+  const gl = $("#gl").getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" });
   if (!gl) {
     // No WebGL: each stop shows the game's picture instead.
     document.body.classList.add("no-gl");
@@ -134,6 +139,7 @@
   stops.forEach((s, i) => {
     s.x = i * GAP;
     s.P = T(s.x, UP, FRONT);
+    s.from = world.n;
     const k = kit(world, s.P);
     k.b(0, -UP, -7, 18.9, 0.24, 14.9, "#8f88b5");
     k.b(0, -0.12, -7, 18.4, 0.12, 14.4, s.scene.ground);
@@ -142,6 +148,10 @@
     const e = kit(world, T(s.x + GAP / 2, 0, FRONT - 0.4));
     e.b(0, 0, 0, 0.2, 5, 0.2, "#4a4570"); e.b(0, 4.9, 0.7, 0.2, 0.14, 1.6, "#4a4570"); e.b(0, 4.74, 1.3, 0.42, 0.16, 0.6, "#ffe2a0", 1);
     e.glow(0, 4.7, 1.3, 3, "#ffc766", 0.7);
+    s.to = world.n;
+    // The ground went in first. Draw it last, so the parts of it that things stand on can be skipped.
+    const f = world.f.subarray(s.from * 16, s.to * 16), n = s.to - s.from, was = f.slice();
+    for (let j = 0; j < n; j++) f.set(was.subarray(j * 16, j * 16 + 16), (n - 1 - j) * 16);
   });
 
   function truck(x, z, speed, t) {
@@ -160,36 +170,56 @@
 
   /* ---------- Shaders ---------- */
 
+  // Shared by all of them. uNs is a square of random numbers, for dirt, wear and ripples.
   const COMMON = `#version 300 es
   precision highp float; precision highp int; precision highp sampler2DShadow;
-  uniform vec3 uEye,uSun,uFoc,uFog; uniform vec2 uFogR,uFogL; uniform mat4 uSVP; uniform sampler2DShadow uSh; uniform vec4 uLp[4]; uniform vec3 uLc[4]; uniform float uT;
-  float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-  float shade(vec3 w,vec3 n){vec4 s=uSVP*vec4(w+n*.07,1.);vec3 c=s.xyz*.5+.5;if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.)return 1.;float r=0.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)r+=texture(uSh,vec3(c.xy+vec2(i,j)*.0008,c.z-.0012));return r/9.;}
+  uniform vec3 uEye,uSun,uFoc,uFog; uniform vec2 uFogR,uFogL; uniform mat4 uSVP; uniform sampler2DShadow uSh; uniform sampler2D uNs; uniform vec4 uLp[4]; uniform vec3 uLc[4]; uniform float uT;
+  float ns(vec2 p){vec2 i=floor(p),f=p-i;return textureLod(uNs,(i+f*f*(3.-2.*f)+.5)/256.,0.).r;}
+  float tap(vec3 c,float x,float y){return textureLod(uSh,vec3(c.x+x*.0008,c.y+y*.0008,c.z),0.);}
+  float shade(vec3 w,vec3 n){
+    vec3 c=(uSVP*vec4(w+n*.07,1.)).xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.)return 1.; c.z-=.0012;
+  #ifdef MIRROR
+    return tap(c,0.,0.);
+  #else
+    // four corners first; the five between them only matter at the edge of a shadow
+    float r=tap(c,-1.,-1.)+tap(c,1.,-1.)+tap(c,-1.,1.)+tap(c,1.,1.); if(r<.001||r>3.999)return r*.25;
+    return (r+tap(c,0.,0.)+tap(c,0.,-1.)+tap(c,0.,1.)+tap(c,-1.,0.)+tap(c,1.,0.))/9.;
+  #endif
+  }
   float away(vec3 w){float dx=w.x-uFoc.x;return max(smoothstep(uFogR.x,uFogR.y,max(dx,0.)+max(0.,-w.z-19.)*.7+max(0.,w.z-8.)*1.5),smoothstep(uFogL.x,uFogL.y,-dx));}
   vec3 tone(vec3 c){c=pow(1.-exp(-c*1.5),vec3(.4545));c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.26),0.);return mix(c,c*c*(3.-2.*c),.4);}
   `;
   const BOX_V = `#version 300 es
   layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c0; layout(location=3) in vec3 c1; layout(location=4) in vec3 c2; layout(location=5) in vec3 t; layout(location=6) in vec4 col;
-  uniform mat4 uVP; uniform float uMirror; uniform vec2 uShift; out vec3 vW,vN,vL,vS; out vec4 vC;
-  void main(){vec3 w=c0*p.x+c1*p.y+c2*p.z+t;vN=normalize(c0*n.x/dot(c0,c0)+c1*n.y/dot(c1,c1)+c2*n.z/dot(c2,c2));vW=w;vC=col;vL=p;vS=vec3(length(c0),length(c1),length(c2));
-  if(uMirror>.5)w.y=-w.y;gl_Position=uVP*vec4(w,1.);gl_Position.xy+=uShift*gl_Position.w;}`;
-  const BOX_F = COMMON + `in vec3 vW,vN,vL,vS; in vec4 vC; uniform float uMirror; out vec4 o;
+  uniform mat4 uVP; uniform vec2 uShift; out vec3 vW,vN,vL,vS; out vec4 vC;
+  void main(){vec3 w=c0*p.x+c1*p.y+c2*p.z+t;vN=normalize(c0*n.x/dot(c0,c0)+c1*n.y/dot(c1,c1)+c2*n.z/dot(c2,c2));vW=w;vC=vec4(pow(col.rgb,vec3(2.2)),col.a);vL=p;vS=vec3(length(c0),length(c1),length(c2));
+  #ifdef MIRROR
+    w.y=-w.y;
+  #endif
+  gl_Position=uVP*vec4(w,1.);gl_Position.xy+=uShift*gl_Position.w;}`;
+  const BOX_F = COMMON + `in vec3 vW,vN,vL,vS; in vec4 vC; out vec4 o;
   void main(){
-    vec3 N=normalize(vN),V=normalize(uEye-vW),b=pow(vC.rgb,vec3(2.2)); float m=floor(vC.a+.5);
-    vec3 d=(.5-abs(vL))*vS; float e=max(min(d.x,d.y),min(max(d.x,d.y),d.z)); float small=min(vS.x,min(vS.y,vS.z));
-    float rim=(1.-smoothstep(.0,.055,e))*step(.12,small);
-    if(m==3.){float w=sin(vW.x*1.7+uT*1.1+sin(vW.z*1.3+uT*.7)*1.2)*sin(vW.z*1.9-uT*.9);b*=.8+.5*smoothstep(.45,.95,w);}
-    vec3 L=mix(vec3(.085,.07,.18),vec3(.24,.235,.50),N.y*.5+.5);
-    float sh=shade(vW,N); L+=vec3(.95,.98,1.35)*max(dot(N,uSun),0.)*sh*1.3;
-    vec3 spec=vec3(0.),R=reflect(-V,N);
-    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l),at=1./(1.+r2*uLp[i].w);l/=sqrt(r2);L+=uLc[i]*at*(max(dot(N,l),0.)*.9+.1);spec+=uLc[i]*at*pow(max(dot(R,l),0.),30.);}
-    L*=mix(.62,1.,smoothstep(.2,1.7,vW.y));
-    vec3 c=b*L*(1.+.45*rim);
-    if(m==1.)c=b*2.1;
-    if(m==2.||m==3.){float f=pow(1.-max(dot(N,V),0.),3.);c+=(m==2.?vec3(.05,.05,.12)*(.1+2.*f):vec3(.10,.11,.24)*(.2+f))+spec*.8+vec3(.9,.95,1.2)*pow(max(dot(R,uSun),0.),50.)*sh;}
-    c=tone(c); float a=away(vW);
-    if(uMirror>.5)c*=exp(-vW.y*.16);
+    float a=away(vW); if(a>=1.){o=vec4(uFog,1.);return;}   // lost in the dark: nothing else to work out
+    vec3 N=vN,b=vC.rgb,c; float m=floor(vC.a+.5);
+    if(m==1.)c=b*2.1;   // lights
+    else{
+      vec3 d=(.5-abs(vL))*vS; float e=max(min(d.x,d.y),min(max(d.x,d.y),d.z)),rim=(1.-smoothstep(.0,.055,e))*step(.12,min(vS.x,min(vS.y,vS.z)));
+      if(m==3.){float w=sin(vW.x*1.7+uT*1.1+sin(vW.z*1.3+uT*.7)*1.2)*sin(vW.z*1.9-uT*.9);b*=.8+.5*smoothstep(.45,.95,w);}
+      vec3 L=mix(vec3(.085,.07,.18),vec3(.24,.235,.50),N.y*.5+.5);
+      float sh=shade(vW,N); L+=vec3(.95,.98,1.35)*max(dot(N,uSun),0.)*sh*1.3;
+      for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);L+=uLc[i]/(1.+r2*uLp[i].w)*(max(dot(N,l)*inversesqrt(r2),0.)*.9+.1);}
+      L*=mix(.62,1.,smoothstep(.2,1.7,vW.y));
+      c=b*L*(1.+.45*rim);
+      if(m>1.){   // glass and water shine
+        vec3 V=normalize(uEye-vW),R=reflect(-V,N),s=vec3(0.); float f=pow(1.-max(dot(N,V),0.),3.);
+        for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);s+=uLc[i]/(1.+r2*uLp[i].w)*pow(max(dot(R,l)*inversesqrt(r2),0.),30.);}
+        c+=(m==2.?vec3(.05,.05,.12)*(.1+2.*f):vec3(.10,.11,.24)*(.2+f))+s*.8+vec3(.9,.95,1.2)*pow(max(dot(R,uSun),0.),50.)*sh;
+      }
+    }
+    c=tone(c);
+  #ifdef MIRROR
+    c*=exp(-vW.y*.16);
+  #endif
     o=vec4(mix(c,uFog,a),1.);
   }`;
   const DEPTH_V = `#version 300 es
@@ -201,25 +231,30 @@
   void main(){vU=p;vW=vec3(mix(uRect.x,uRect.z,p.x),uY,mix(uRect.y,uRect.w,p.y));gl_Position=uVP*vec4(vW,1.);gl_Position.xy+=uShift*gl_Position.w;}`;
   const FLOOR_F = COMMON + `in vec3 vW; in vec2 vU; uniform vec3 uTruck,uMd,uMr,uMu; uniform float uMs,uMk; out vec4 o;
   void main(){
-    vec3 V=normalize(uEye-vW); float g=ns(vW.xz*21.),n=ns(vW.xz*2.3);
-    vec3 N=normalize(vec3((ns(vW.xz*5.)-.5)*.03,1.,(ns(vW.zx*5.+7.)-.5)*.03)),R=reflect(-V,N);
-    float road=smoothstep(7.3,7.15,vW.z)*smoothstep(-5.,-4.85,vW.z),sh=shade(vW,vec3(0,1,0));
-    vec3 b=mix(vec3(.010,.009,.024),vec3(.017,.016,.026),road)*(.6+.8*g);
-    vec3 L=vec3(.55,.56,.95)*(.45+.9*sh),sp=vec3(0.);
-    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l),at=1./(1.+r2*uLp[i].w);l/=sqrt(r2);L+=uLc[i]*at*2.2*l.y;sp+=uLc[i]*at*pow(max(dot(R,l),0.),26.)*.8;}
-    vec2 h=vW.xz-uTruck.xz-vec2(2.4,0.);float beam=smoothstep(0.,1.6,h.x)*exp(-max(h.x,0.)*.2)*exp(-h.y*h.y/(.35+.11*max(h.x,0.)*max(h.x,0.)));L+=vec3(1.,.86,.55)*beam*26.;
-    vec3 c=b*L+sp*(.35+.65*n);
-    float wear=smoothstep(.12,.42,ns(vW.xz*8.)*.7+ns(vW.xz*2.)*.4),paint=(step(fract(vW.x/4.),.55)*smoothstep(.13,.1,abs(vW.z-2.35))+smoothstep(.1,.07,abs(vW.z-6.8)))*road;
-    c=mix(c,vec3(.62,.56,.42)*(L*.16+.05),clamp(paint*wear,0.,1.)*.95);
+    float a=away(vW); vec3 V=normalize(uEye-vW),Rm=vec3(-V.x,V.y,-V.z),mo=vec3(0.);
     // the moon, lying in the wet road
-    vec3 mo=vec3(0.),Rm=reflect(-V,vec3(0,1,0)); float up=dot(Rm,uMd); vec2 q=vec2(dot(Rm,uMr),dot(Rm,uMu))/uMs; q.x+=(ns(vec2(q.y*9.+uT*.35,q.x*1.5))-.5)*.16;
-    if(up>0.&&uMk>0.){float disc=smoothstep(1.06,.96,length(q)),bite=smoothstep(.80,.88,length(q-vec2(.42,.2)));mo=vec3(.80,.72,1.)*disc*bite*(.72+.28*ns(vec2(q.x*2.,q.y*14.-uT*.5)))+vec3(.30,.22,.62)*.34*exp(-dot(q,q)*.30);mo*=uMk;}
-    float f=pow(1.-max(dot(N,V),0.),2.),a=away(vW),alpha=1.-clamp(mix(.30,.40,road)*(.7+.5*n)+f*.45,0.,.75)*(1.-clamp(paint*wear,0.,1.)*.7);
+    vec2 q=vec2(dot(Rm,uMr),dot(Rm,uMu))/uMs;
+    if(uMk>0.&&dot(q,q)<18.&&dot(Rm,uMd)>0.){
+      q.x+=(ns(vec2(q.y*9.+uT*.35,q.x*1.5))-.5)*.16;
+      float disc=smoothstep(1.06,.96,length(q)),bite=smoothstep(.80,.88,length(q-vec2(.42,.2)));
+      mo=(vec3(.80,.72,1.)*disc*bite*(.72+.28*ns(vec2(q.x*2.,q.y*14.-uT*.5)))+vec3(.30,.22,.62)*.34*exp(-dot(q,q)*.30))*uMk;
+    }
+    if(a>=1.){o=vec4(uFog+mo,1.);return;}
+    float g=ns(vW.xz*21.),n=ns(vW.xz*2.3),road=smoothstep(7.3,7.15,vW.z)*smoothstep(-5.,-4.85,vW.z);
+    vec3 N=normalize(vec3((ns(vW.xz*5.)-.5)*.03,1.,(ns(vW.zx*5.+7.)-.5)*.03)),R=reflect(-V,N);
+    vec3 b=mix(vec3(.010,.009,.024),vec3(.017,.016,.026),road)*(.6+.8*g);
+    vec3 L=vec3(.55,.56,.95)*(.45+.9*shade(vW,vec3(0,1,0))),sp=vec3(0.);
+    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);vec3 k=uLc[i]/(1.+r2*uLp[i].w);l*=inversesqrt(r2);L+=k*2.2*l.y;sp+=k*pow(max(dot(R,l),0.),26.)*.8;}
+    vec2 h=vW.xz-uTruck.xz-vec2(2.4,0.); if(h.x>0.)L+=vec3(1.,.86,.55)*26.*smoothstep(0.,1.6,h.x)*exp(-h.x*.2-h.y*h.y/(.35+.11*h.x*h.x));
+    vec3 c=b*L+sp*(.35+.65*n);
+    float paint=(step(fract(vW.x/4.),.55)*smoothstep(.13,.1,abs(vW.z-2.35))+smoothstep(.1,.07,abs(vW.z-6.8)))*road;
+    if(paint>0.){paint=clamp(paint*smoothstep(.12,.42,ns(vW.xz*8.)*.7+ns(vW.xz*2.)*.4),0.,1.);c=mix(c,vec3(.62,.56,.42)*(L*.16+.05),paint*.95);}
+    float f=pow(1.-max(dot(N,V),0.),2.),alpha=1.-clamp(mix(.30,.40,road)*(.7+.5*n)+f*.45,0.,.75)*(1.-paint*.7);
     o=vec4(mix(tone(c),uFog,a)+mo,mix(alpha,1.,max(a,length(mo)*.6)));
   }`;
   const PAINT_F = COMMON + `in vec3 vW; in vec2 vU; uniform sampler2D uTex; uniform vec3 uTint; out vec4 o;
   void main(){
-    float k=texture(uTex,vU).a,wear=smoothstep(.0,.2,ns(vW.xz*7.)*.75+ns(vW.xz*1.7)*.42-.06)*mix(.82,1.,ns(vW.xz*24.)); if(k*wear<.02)discard;
+    float k=texture(uTex,vU).r,wear=smoothstep(.0,.2,ns(vW.xz*7.)*.75+ns(vW.xz*1.7)*.42-.06)*mix(.82,1.,ns(vW.xz*24.)); if(k*wear<.02)discard;
     vec3 L=vec3(.55,.56,.95)*(.35+.65*shade(vW,vec3(0,1,0)))*.8; for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l),at=1./(1.+r2*uLp[i].w);L+=uLc[i]*at*.55*l.y/sqrt(r2);}
     o=vec4(tone(uTint*L),k*wear*.96*(1.-away(vW)));
   }`;
@@ -228,21 +263,24 @@
   void main(){vU=p*2.-1.;vC=c;vW=a.xyz;gl_Position=uVP*vec4(a.xyz+(uR*vU.x+uU*vU.y)*a.w*.5,1.);gl_Position.xy+=uShift*gl_Position.w;}`;
   const GLOW_F = COMMON + `in vec2 vU; in vec4 vC; in vec3 vW; out vec4 o; void main(){float r=max(0.,1.-length(vU));o=vec4(vC.rgb*r*r*r*.85*(1.-away(vW)),0.);}`;
 
+  // All of them are prepared side by side, off to one side where the browser can, so the page doesn't freeze.
+  const aside = gl.getExtension("KHR_parallel_shader_compile"), programs = [];
   const program = (v, f) => {
-    const p = gl.createProgram();
+    const p = gl.createProgram(), pr = { p, at: {}, s: [] };
     for (const [type, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
       const s = gl.createShader(type);
-      gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-      gl.attachShader(p, s);
+      gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); pr.s.push(s);
     }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    const at = {};
-    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace("[0]", ""); at[n] = gl.getUniformLocation(p, n); }
-    return { p, at };
+    gl.linkProgram(p); programs.push(pr);
+    return pr;
   };
-  const box = program(BOX_V, BOX_F), depth = program(DEPTH_V, DEPTH_F), floor = program(FLAT_V, FLOOR_F), paint = program(FLAT_V, PAINT_F), halo = program(GLOW_V, GLOW_F);
+  const compiled = () => !aside || programs.every(({ p }) => gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR));
+  const check = ({ p, at, s }) => {
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(s.map((x) => gl.getShaderInfoLog(x)).join("") || gl.getProgramInfoLog(p));
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace("[0]", ""); at[n] = gl.getUniformLocation(p, n); }
+  };
+  const mirrored = (src) => src.replace("#version 300 es", "#version 300 es\n#define MIRROR");
+  const box = program(BOX_V, BOX_F), mirror = program(mirrored(BOX_V), mirrored(BOX_F)), depth = program(DEPTH_V, DEPTH_F), floor = program(FLAT_V, FLOOR_F), paint = program(FLAT_V, PAINT_F), halo = program(GLOW_V, GLOW_F);
 
   const cube = [];
   for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
@@ -255,8 +293,15 @@
   const boxes = (data, use) => {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf); attr(0, 3, 6, 0, 0); attr(1, 3, 6, 3, 0);
-    const b = buffer(data, use); attr(2, 3, 16, 0, 1); attr(3, 3, 16, 3, 1); attr(4, 3, 16, 6, 1); attr(5, 3, 16, 9, 1); attr(6, 4, 16, 12, 1);
-    return { vao, b };
+    const set = { vao, b: buffer(data, use), from: -1 };
+    aim(set, 0);
+    return set;
+  };
+  // Point a set of boxes at the first one to draw.
+  const aim = (set, from) => {
+    if (set.from === from) return;
+    set.from = from; gl.bindVertexArray(set.vao); gl.bindBuffer(gl.ARRAY_BUFFER, set.b);
+    for (const [loc, size, off] of [[2, 3, 0], [3, 3, 3], [4, 3, 6], [5, 3, 9], [6, 4, 12]]) attr(loc, size, 16, from * 16 + off, 1);
   };
   const still = boxes(world.f.subarray(0, world.n * 16)), moving = boxes(live.f, gl.DYNAMIC_DRAW);
   const quad = gl.createVertexArray(); gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); attr(0, 2, 2, 0, 0);
@@ -272,31 +317,38 @@
   gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+  const dirt = new Uint8Array(65536).map((_, i) => { const v = sin((i % 256) * 127.1 + (i >> 8) * 311.7) * 43758.5453; return (v - Math.floor(v)) * 256; });
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, dirt);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+
   /* ---------- Names, painted on the road ---------- */
 
-  const nameTex = new Map();
+  const nameTex = new Map(), board = document.createElement("canvas"), W = (board.width = 1024), H = (board.height = 384), pen = board.getContext("2d", { alpha: false });
+  function paintName(g) {
+    const words = g.name.toUpperCase().split(" "), lines = [];
+    for (const w of words) { const l = lines[lines.length - 1]; if (l && (l.length < 4 || w.length < 3) && l.length + w.length < 9) lines[lines.length - 1] = l + " " + w; else lines.push(w); }
+    pen.setTransform(1, 0, 0, 1, 0, 0); pen.fillStyle = "#000"; pen.fillRect(0, 0, W, H);
+    pen.font = "900 200px Unbounded, sans-serif"; pen.fillStyle = "#fff";
+    const m = lines.map((l) => { const t = pen.measureText(l), w = t.actualBoundingBoxLeft + t.actualBoundingBoxRight, h = t.actualBoundingBoxAscent + t.actualBoundingBoxDescent; return { l, t, w, h, k: h / w }; });
+    const gap = 26, sum = m.reduce((a, b) => a + b.k, 0), room = H - 8 - gap * (lines.length - 1);
+    let y = 4;
+    for (const { l, t, w, h, k } of m) { const hh = (room * k) / sum; pen.setTransform((W - 8) / w, 0, 0, hh / h, 4, y); pen.fillText(l, t.actualBoundingBoxLeft, t.actualBoundingBoxAscent); y += hh + gap; }
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, board);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const ani = gl.getExtension("EXT_texture_filter_anisotropic"); if (ani) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    nameTex.set(g.slug, tex);
+  }
+  // The nearest three straight away, the rest one by one in quiet moments.
   function paintNames() {
-    for (const { g } of stops) {
-      if (!g) continue;
-      const words = g.name.toUpperCase().split(" "), lines = [];
-      for (const w of words) { const l = lines[lines.length - 1]; if (l && (l.length < 4 || w.length < 3) && l.length + w.length < 9) lines[lines.length - 1] = l + " " + w; else lines.push(w); }
-      const c = document.createElement("canvas"), W = (c.width = 1024), H = (c.height = 384), x = c.getContext("2d");
-      const font = "900 200px Unbounded, sans-serif"; x.font = font;
-      const m = lines.map((l) => { const t = x.measureText(l), w = t.actualBoundingBoxLeft + t.actualBoundingBoxRight, h = t.actualBoundingBoxAscent + t.actualBoundingBoxDescent; return { l, t, w, h, k: h / w }; });
-      const gap = 26, sum = m.reduce((a, b) => a + b.k, 0), room = H - 8 - gap * (lines.length - 1);
-      let y = 4;
-      x.fillStyle = "#fff";
-      for (const { l, t, w, h, k } of m) { const hh = (room * k) / sum; x.setTransform((W - 8) / w, 0, 0, hh / h, 4, y); x.font = font; x.fillText(l, t.actualBoundingBoxLeft, t.actualBoundingBoxAscent); y += hh + gap; }
-      const tex = nameTex.get(g.slug) || gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      const ani = gl.getExtension("EXT_texture_filter_anisotropic"); if (ani) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-      nameTex.set(g.slug, tex);
-    }
-    dirty = true;
+    const left = stops.filter((s) => s.g).sort((a, b) => Math.abs(a.x - stopX(P)) - Math.abs(b.x - stopX(P))), quiet = window.requestIdleCallback || ((f) => setTimeout(f, 60));
+    left.splice(0, 3).forEach((s) => paintName(s.g));
+    const more = () => { if (left.length) { paintName(left.shift().g); quiet(more); } dirty = true; next(); };
+    more();
   }
 
   /* ---------- Camera ---------- */
@@ -320,12 +372,13 @@
   const moonWide = moonAt(0.4, -0.3), moonTall = moonAt(0.66, -0.055);
   const FOG = [10 / 255, 9 / 255, 24 / 255];
   const canvas = gl.canvas;
-  let quality = 1, slow = 0.016, since = 0, dirty = true, P = 0, prevX = 0, speed = 0, last = 0, clock = 4;
+  let quality = 1, settled = false, slow = 1, was = 0, since = 0, dirty = true, P = 0, prevX = 0, speed = 0, last = 0, clock = 4;
   const stopX = (i) => (i <= 0 ? -5 : (i - 1) * GAP);
 
   function resize() {
-    const d = Math.min(devicePixelRatio || 1, innerWidth < 900 ? 2 : 1.75) * quality, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; }
+    const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(devicePixelRatio || 1, innerWidth < 900 ? 2 : 1.5, Math.sqrt(4e6 / (w * h))) * quality;   // 4 million dots is plenty, even on a 4K screen
+    const x = Math.round(w * d), y = Math.round(h * d);
+    if (canvas.width !== x || canvas.height !== y) { canvas.width = x; canvas.height = y; }
   }
 
   // Text fades before it can slide over the header or the route.
@@ -338,24 +391,41 @@
     });
   }
 
+  // The scenes wind down a while after the last touch, sooner behind another window, and right away under the popup.
+  // From then on nothing runs at all until the visitor comes back.
+  const REST = 15000, BEHIND = 4000;   // milliseconds
+  let asked = 0, timer = 0, used = 0, front = true, pace = reduce ? 0 : 1;
+  const next = () => { clearTimeout(timer); timer = 0; asked ||= requestAnimationFrame(frame); };
+  const wake = (e) => { used = performance.now(); if (!timer || e.type === "scroll") next(); };
+
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
-    // On a slow graphics chip, draw fewer pixels.
-    slow += (dt - slow) * 0.05; since += dt;
-    if (!reduce && slow > 0.026 && since > 1.5 && quality > 0.5) { quality *= 0.8; since = 0; slow = 0.016; }
-    const goal = want();
+    asked = 0;
+    const gap = now - last, goal = want();
+    if (gap < (frame.drove || dirty || goal !== frame.goal ? 10 : 30)) return next();   // a fast screen doesn't need every refresh
+    last = now;
+    const dt = gap > 250 ? 0.016 : Math.min(0.05, gap / 1000);
+    // On a slow graphics chip, draw fewer dots. If that changes nothing, something else sets the speed (a battery saver, say), so go back.
+    if (gap < 250 && !settled) {
+      slow += (gap / (frame.drove ? 16.7 : 33.4) - slow) * 0.05; since += gap;
+      if (since > 1500 && quality < 0.55) { settled = true; if (slow > was * 0.9) { quality = 1; dirty = true; } }
+      else if (since > 1500 && slow > 1.55) { if (quality === 1) was = slow; quality *= 0.8; since = 0; slow = 1; dirty = true; }
+    }
     if (goal !== frame.goal) fade((frame.goal = goal));
     P = reduce ? goal : Math.abs(goal - P) < 0.0004 ? goal : P + (goal - P) * (1 - Math.exp(-dt * 4.6));
-    if (!reduce) clock += dt;
-    if (!reduce || dirty || P !== frame.p) draw(dt);
-    frame.p = P; dirty = false;
-    requestAnimationFrame(frame);
+    const drive = P !== goal || P !== frame.p || Math.abs(speed) > 0.05;
+    const rest = reduce || Lunate.dialog.open || performance.now() - used > (front ? REST : BEHIND);
+    pace = clamp(pace + (rest ? -dt / 1.2 : dt / 0.5));
+    clock += dt * ramp(0, 1, pace);
+    if (drive || pace || dirty) draw(dt);
+    frame.p = P; frame.drove = drive;
+    if (drive) next(); else if (pace) timer = setTimeout(next, 27 - (performance.now() - now));
   }
 
   function draw(dt) {
-    resize();
+    if (dirty) resize();
+    dirty = false;
     const i = Math.min(count - 2, Math.floor(P)), f = P - i, x = lerp(stopX(i), stopX(i + 1), f), t = clock;
-    speed = lerp(speed, (x - prevX) / dt, 0.2); prevX = x;
+    speed = reduce ? 0 : lerp(speed, (x - prevX) / dt, 0.2); prevX = x;
     const aspect = canvas.width / canvas.height, tall = aspect < 1, th = tan(FOV / 2), intro = clamp(1 - P);
     const travel = i > 0 ? sin(f * PI) * 0.16 : 0, zoom = 1 + travel + intro * (tall ? 0.34 : 0.62);
     const dist = Math.max((tall ? 19.6 : 32.5) / (2 * th * aspect), (tall ? 33 : 21.2) / (2 * th)) * zoom;
@@ -365,21 +435,24 @@
     const size = 25 * Math.min(1.7, zoom * (tall ? 1.05 : 1)), sc = [x - 2, 0, -6], sv = look(sc.map((v, k) => v + SUN[k] * 60), sc, [0, 1, 0]), SVP = m4(ortho(size, 1, 130), sv.m);
     const fogR = [lerp(17, 34, intro), lerp(31, 66, intro)], fogL = [lerp(10.5, 30, intro), lerp(16.5, 50, intro)];
 
+    // Only the stops in sight, and those just to the left whose shadows still reach in.
+    const near = stops.filter((s) => s.x - x < fogR[1] + 10 && x - s.x < fogL[1] + 17), from = near[0].from, many = near[near.length - 1].to - from;
     live.clear();
-    stops.forEach((s) => Math.abs(s.x - x) < 24 + intro * 26 && s.scene.live(kit(live, s.P), t));
+    near.forEach((s) => Math.abs(s.x - x) < 24 + intro * 26 && s.scene.live(kit(live, s.P), t));
     const tx = x + (tall ? 0.4 : 3.4); truck(tx, 4.75, speed, t);
     gl.bindBuffer(gl.ARRAY_BUFFER, moving.b);
     gl.bufferData(gl.ARRAY_BUFFER, live.f.subarray(0, live.n * 16), gl.DYNAMIC_DRAW);
 
     const lights = stops.flatMap((s) => { const c = rgb(s.c); return [{ d: Math.abs(s.x - x), p: [s.x - 1, 6.5, -6.5, 0.03], c: c.map((v) => (0.45 + v) * 1.05) }, { d: Math.abs(s.x + GAP / 2 - x) + 2, p: [s.x + GAP / 2, 4.6, -4.4, 0.07], c: [2.2, 1.45, 0.62] }]; }).sort((a, b) => a.d - b.d).slice(0, 4);
     const lp = new Float32Array(lights.flatMap((l) => l.p)), lc = new Float32Array(lights.flatMap((l) => l.c));
-    const use = (pr, mirror = 0) => {
+    const use = (pr) => {
       const a = pr.at; gl.useProgram(pr.p);
       gl.uniformMatrix4fv(a.uVP, false, VP); gl.uniform2fv(a.uShift, shift); gl.uniform3fv(a.uEye, eye); gl.uniform3fv(a.uSun, SUN); gl.uniform3fv(a.uFoc, foc); gl.uniform3fv(a.uFog, FOG); gl.uniform2fv(a.uFogR, fogR); gl.uniform2fv(a.uFogL, fogL);
-      gl.uniformMatrix4fv(a.uSVP, false, SVP); gl.uniform1i(a.uSh, 0); gl.uniform4fv(a.uLp, lp); gl.uniform3fv(a.uLc, lc); gl.uniform1f(a.uT, t); gl.uniform1f(a.uMirror, mirror);
+      gl.uniformMatrix4fv(a.uSVP, false, SVP); gl.uniform1i(a.uSh, 0); gl.uniform4fv(a.uLp, lp); gl.uniform3fv(a.uLc, lc); gl.uniform1f(a.uT, t); gl.uniform1i(a.uNs, 2);
       return a;
     };
-    const drawBoxes = () => { gl.bindVertexArray(still.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, world.n); gl.bindVertexArray(moving.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, live.n); };
+    aim(still, from);
+    const drawBoxes = () => { gl.bindVertexArray(moving.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, live.n); gl.bindVertexArray(still.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, many); };
 
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, shFb); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -387,29 +460,42 @@
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...FOG, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shTex);
-    use(box, 1); gl.frontFace(gl.CW); drawBoxes(); gl.frontFace(gl.CCW);
+    // The boxes first, then their reflections and the road: whatever the boxes cover is never worked out.
+    use(box); drawBoxes();
+    use(mirror); gl.frontFace(gl.CW); drawBoxes(); gl.frontFace(gl.CCW);
 
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); gl.disable(gl.CULL_FACE);
-    let a = use(floor); gl.uniform4f(a.uRect, x - 220, -190, x + 220, 60); gl.uniform1f(a.uY, 0); gl.uniform3f(a.uTruck, tx, 0, 4.75); const mn = tall ? moonTall : moonWide; gl.uniform3fv(a.uMd, mn.d); gl.uniform3fv(a.uMr, mn.r); gl.uniform3fv(a.uMu, mn.u); gl.uniform1f(a.uMs, 0.066); gl.uniform1f(a.uMk, tall ? 0 : clamp(count - 1.35 - P) );
+    let a = use(floor); gl.uniform4f(a.uRect, x - 220, -190, x + fogR[1], 60); gl.uniform1f(a.uY, 0); gl.uniform3f(a.uTruck, tx, 0, 4.75); const mn = tall ? moonTall : moonWide; gl.uniform3fv(a.uMd, mn.d); gl.uniform3fv(a.uMr, mn.r); gl.uniform3fv(a.uMu, mn.u); gl.uniform1f(a.uMs, 0.066); gl.uniform1f(a.uMk, tall ? 0 : clamp(count - 1.35 - P) );
     gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     a = use(paint); gl.uniform1i(a.uTex, 1); gl.uniform1f(a.uY, 0.012); gl.depthMask(false); gl.activeTexture(gl.TEXTURE1);
-    for (const s of stops) if (s.g && nameTex.has(s.g.slug) && Math.abs(s.x - x) < 70) { gl.bindTexture(gl.TEXTURE_2D, nameTex.get(s.g.slug)); gl.uniform4f(a.uRect, s.x - 10.6, -4.35, s.x + 4.6, 1.75); gl.uniform3f(a.uTint, 0.95, 0.9, 0.78); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-    gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+    for (const s of near) if (s.g && nameTex.has(s.g.slug)) { gl.bindTexture(gl.TEXTURE_2D, nameTex.get(s.g.slug)); gl.uniform4f(a.uRect, s.x - 10.6, -4.35, s.x + 4.6, 1.75); gl.uniform3f(a.uTint, 0.95, 0.9, 0.78); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 
-    use(box, 0); drawBoxes();
-
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.blendFunc(gl.ONE, gl.ONE);
     const gd = new Float32Array([...world.glow, ...live.glow].slice(0, 3200)); a = use(halo); gl.uniform3fv(a.uR, view.x); gl.uniform3fv(a.uU, view.y);
     gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf); gl.bufferData(gl.ARRAY_BUFFER, gd, gl.DYNAMIC_DRAW); gl.bindVertexArray(glowVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gd.length / 8);
     gl.depthMask(true); gl.disable(gl.BLEND);
 
-    const at = Math.round(P) - 1;
+    if (frame.shown === P) return;
+    const at = Math.round((frame.shown = P)) - 1;
     route.style.setProperty("--p", clamp((P - 1) / games.length + 0.012));
-    if (frame.at !== at) { frame.at = at; mark(at); }
-    if (nameTex.size) document.body.classList.add("ready");
+    if (frame.at !== at) mark((frame.at = at));
   }
 
-  addEventListener("resize", () => (dirty = true));
-  document.fonts.load("900 100px Unbounded", "ABC").then(paintNames, paintNames);
-  requestAnimationFrame((n) => { last = n; P = want(); requestAnimationFrame(frame); });
+  /* ---------- Start: once the shaders are ready, giving the lettering a moment to arrive as well ---------- */
+
+  const lettering = Lunate.fonts.then(() => document.fonts.load("900 100px Unbounded", "ABC")).catch(() => {});
+  while (!compiled()) await pause(8);
+  programs.forEach(check);
+  await Promise.race([lettering, pause(900)]);
+  P = want(); used = performance.now();
+  lettering.then(paintNames);
+  for (const e of ["scroll", "wheel", "pointermove", "pointerdown", "touchstart", "keydown"]) addEventListener(e, wake, { passive: true });
+  addEventListener("focus", (e) => { front = true; wake(e); });
+  addEventListener("blur", () => (front = false));
+  Lunate.dialog.addEventListener("close", wake);
+  const redraw = () => { dirty = true; next(); };
+  document.addEventListener("visibilitychange", () => { used = performance.now(); redraw(); });
+  addEventListener("resize", redraw);
+  new ResizeObserver(redraw).observe(canvas);
+  requestAnimationFrame(() => document.body.classList.add("ready"));
 })();

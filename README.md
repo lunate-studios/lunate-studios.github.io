@@ -16,9 +16,13 @@ Scroll to drive past a small 3D scene for every game. It's plain HTML, CSS and J
 
 ## Adding a game
 
-1. Add it to `assets/js/games.js`, with its pictures in `assets/img/games/<slug>/`. The list order is the order of the stops.
+1. Add it to `assets/js/games.js`, with its pictures in `assets/img/games/<slug>/`. The list order is the order of the stops. Then run `python tools/small-pictures.py`, which makes the small copies the popup shows under the big picture.
 2. Run `node tools/update-stats.mjs` to fetch its play count.
 3. Add a scene with the same slug to `assets/js/road-scenes.js`. Until then it gets a plain one.
 4. Add its link to the `<noscript>` list in `index.html`.
 
 The 3D needs WebGL 2. Without it, each stop shows the game's picture instead. Everything holds still when the visitor has reduced motion turned on.
+
+## Going easy on batteries
+
+The 3D draws only the stops in sight. It draws at full speed while the truck drives, 30 times a second while it's parked, and not at all once nobody has touched the page for 15 seconds, when the popup is open, or when the window is behind another one. Any touch, scroll, key or mouse movement wakes it. The times are `REST` and `BEHIND` in `assets/js/road.js`.

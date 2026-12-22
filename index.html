@@ -18,7 +18,8 @@
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Unbounded:wght@800;900&display=swap">
+  <!-- "print" until it has loaded, so the page never waits for the font server -->
+  <link rel="stylesheet" id="fonts" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Unbounded:wght@800;900&display=swap">
   <link rel="stylesheet" href="assets/css/site.css">
   <style>
     html { scroll-snap-type: y mandatory; scroll-behavior: smooth; background: var(--bg); scrollbar-width: none; }
@@ -114,7 +115,13 @@
     </a>
     <a class="btn" href="https://www.roblox.com/communities/261071327/Lunate-Studios" target="_blank" rel="noopener">Join on Roblox</a>
   </header>
-  <main id="road"></main>
+  <main id="road">
+    <section id="start"><div class="panel wide">
+      <h1>Lunate <br>Studios</h1>
+      <p>Roblox games about satisfying jobs, real physics and big upgrades. Over <span id="millions">9</span> million plays so far.</p>
+      <a class="drive" href="#seal-a-driveway">Scroll to drive <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 13l7 7 7-7"/></svg></a>
+    </div></section>
+  </main>
   <nav class="route" aria-label="Games"><ol></ol></nav>
   <noscript><ul>
     <li><a href="https://www.roblox.com/games/120014184236770">Seal A Driveway</a></li>
