@@ -1,4 +1,4 @@
-/* Shared by the trial versions: the game data, number formatting and the game popup. */
+/* The game data, number formatting and the game popup. */
 window.Lunate = (() => {
   "use strict";
   const site = window.LUNATE;

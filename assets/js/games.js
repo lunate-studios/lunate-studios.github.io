@@ -1,14 +1,14 @@
 /*
-  Lunate Studios: the game list.
+  Lunate Studios: the game list, in the order of the stops on the road.
 
   This is the file to edit when a game changes or a new one ships.
   - Each game needs a universeId and placeId from Roblox (the placeId is the
     number in the game's roblox.com/games/<placeId> link).
-  - Images live in assets/img/games/<slug>/. "images" fill the popup, "tile" is
-    the square picture in the picker, and "stage" is the big picture beside the
-    game's name. Leave "stage" out and the first image is used.
-  - "accent" is the colour the stage turns. Pick a light, strong colour: the
-    text on it is near-black.
+  - "images" fill the popup. They live in assets/img/games/<slug>/.
+  - "accent" colours the game's button, dot and light. Pick a light, strong
+    colour: the text on it is near-black.
+  - "repo" is the public code, or null when there isn't any.
+  - The 3D scene is in road-scenes.js, under the same slug.
   - Play counts and favorites are NOT typed here. They come from stats.js,
     which `node tools/update-stats.mjs` refreshes from Roblox.
 */
@@ -16,12 +16,6 @@ window.LUNATE = {
   groupId: 261071327,
   communityUrl: "https://www.roblox.com/communities/261071327/Lunate-Studios",
   githubUrl: "https://github.com/suadalam",
-
-  // The game the picker shows first.
-  flagship: "seal-a-driveway",
-
-  // Games that get a "Beta" badge.
-  beta: ["train-or-die"],
 
   games: [
     {
@@ -43,11 +37,6 @@ window.LUNATE = {
         "Daily rewards, quests and global leaderboards",
         "An AFK Yard that keeps paying while you're away"
       ],
-      techNote:
-        "The sealer is simulated, not painted on. A client-side fluid solver spreads it, coats the asphalt and cures it, so every stroke and every missed patch shows.",
-      signoff: "Sealed is sealed.",
-      stage: { src: "assets/img/games/seal-a-driveway/1.webp", position: "50% 40%" },
-      tile: { src: "assets/img/games/seal-a-driveway/icon.webp" },
       images: [
         { src: "assets/img/games/seal-a-driveway/1.webp", alt: "A player drags a squeegee across a glossy black driveway beside a Seal A Driveway sign" },
         { src: "assets/img/games/seal-a-driveway/2.webp", alt: "A player spreads fresh sealer while a sealer truck waits outside the house" },
@@ -75,9 +64,6 @@ window.LUNATE = {
         "Upgrades for roller size, tin size, carrying and speed",
         "Gems that carry over, and a Helper you can hire"
       ],
-      signoff: "How much can you paint?",
-      stage: { src: "assets/img/games/paint-a-house/3.webp", position: "50% 40%" },
-      tile: { src: "assets/img/games/paint-a-house/icon.webp" },
       images: [
         { src: "assets/img/games/paint-a-house/1.webp", alt: "A player rolls blue paint onto a white wall in an empty room" },
         { src: "assets/img/games/paint-a-house/2.webp", alt: "A startled painter next to a freshly painted blue wall" },
@@ -105,9 +91,6 @@ window.LUNATE = {
         "Pets to hatch for luck, equip and trade",
         "Events every 10 minutes: Golden Hour, Scrap Rush and Golden Cans"
       ],
-      signoff: "Clean is clean.",
-      stage: { src: "assets/img/games/clean-the-beach/2.webp", position: "50% 30%" },
-      tile: { src: "assets/img/games/clean-the-beach/icon.webp" },
       images: [
         { src: "assets/img/games/clean-the-beach/1.webp", alt: "The Clean the Beach logo over a littered shoreline turning into clean sand" },
         { src: "assets/img/games/clean-the-beach/2.webp", alt: "A player pushes a beach rake through sand scattered with litter" },
@@ -135,9 +118,6 @@ window.LUNATE = {
         "Rebirths with the Investors for a permanent boost",
         "Gold from achievements to spend on lasting powers"
       ],
-      signoff: "Can you go from a cardboard box to the top floor?",
-      stage: { src: "assets/img/games/arcteryx-beading-tycoon/1.webp", small: true },
-      tile: { src: "assets/img/games/arcteryx-beading-tycoon/icon.webp" },
       images: [
         { src: "assets/img/games/arcteryx-beading-tycoon/1.webp", alt: "Day 1, Day 10 and Day 100: a street stall grows into a flagship jacket store" }
       ]
@@ -160,8 +140,6 @@ window.LUNATE = {
         "Dummies, crates and barrels you can spawn anywhere",
         "Sliders for speed, jump, gravity, strength and fling power"
       ],
-      stage: { src: "assets/img/games/anime-ragdoll-physics/4.webp", position: "50% 40%" },
-      tile: { src: "assets/img/games/anime-ragdoll-physics/tile.webp" },
       images: [
         { src: "assets/img/games/anime-ragdoll-physics/1.webp", alt: "Training dummies tumble through the air under the words Satisfying Physics" },
         { src: "assets/img/games/anime-ragdoll-physics/2.webp", alt: "A ragdoll flies away from an explosion in the test park" },
@@ -188,8 +166,6 @@ window.LUNATE = {
         "A galley to cook in and six passengers to keep fed",
         "Supply drops to the roof by helicopter"
       ],
-      stage: { src: "assets/img/games/train-or-die/1.webp", position: "50% 40%" },
-      tile: { src: "assets/img/games/train-or-die/icon.webp" },
       images: [
         { src: "assets/img/games/train-or-die/1.webp", alt: "The view from the driver's cab as a moose stands on the line ahead of a burning train" },
         { src: "assets/img/games/train-or-die/2.webp", alt: "A conductor clings to the side of a train crossing a bridge at night" },
@@ -215,9 +191,6 @@ window.LUNATE = {
         "10 rods and 8 boats to unlock",
         "Auto Fishing, potions and Jackpot Casts"
       ],
-      signoff: "Caught is caught.",
-      stage: { src: "assets/img/games/tiny-fishing/2.webp", position: "50% 50%" },
-      tile: { src: "assets/img/games/tiny-fishing/icon.webp" },
       images: [
         { src: "assets/img/games/tiny-fishing/1.webp", alt: "The Tiny Fishing logo over a rowboat on clear water with a whale's shadow below" },
         { src: "assets/img/games/tiny-fishing/2.webp", alt: "A player in a rowboat hooks a giant whale" },
@@ -245,8 +218,6 @@ window.LUNATE = {
         "Daily rewards, with a free fighter on day 7",
         "A shop for emotes, KO effects, skins, auras and titles"
       ],
-      stage: { src: "assets/img/games/anime-duels/1.webp", position: "50% 50%" },
-      tile: { src: "assets/img/games/anime-duels/tile.webp" },
       images: [
         { src: "assets/img/games/anime-duels/1.webp", alt: "A fighter faces a glowing red temple at night" },
         { src: "assets/img/games/anime-duels/2.webp", alt: "A white-haired fighter surrounded by purple lightning" },

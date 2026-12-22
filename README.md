@@ -1,19 +1,24 @@
-# Lunate Studios: three looks to choose from
+# Lunate Studios
 
-Open `index.html` in a browser and pick one. Each page works on its own, with no build step and no libraries.
+The studio's site: https://lunate-studios.github.io
 
-| Page | What it is | Main files |
-|---|---|---|
-| `1-night-road.html` | Scroll to drive past a 3D scene for every game | `assets/js/road.js`, `assets/js/road-scenes.js` |
-| `2-big-type.html` | Eight colour bands that open, then a pit of balls you can throw | `assets/js/big-type.js` |
-| `3-block-moon.html` | A wall of sliding blocks with a moon that shows each game | `assets/js/block-moon.js`, `assets/js/moon-art.js` |
+Scroll to drive past a small 3D scene for every game. It's plain HTML, CSS and JavaScript with no build step and no libraries, so opening `index.html` in a browser is enough to see it.
 
-All three read the same game list (`assets/js/games.js`) and play counts (`assets/js/stats.js`), and share the popup (`assets/js/shared.js`, `assets/css/shared.css`).
+| File | What it holds |
+|---|---|
+| `index.html` | The page and its layout |
+| `assets/js/games.js` | The game list: names, links, text, pictures and colours |
+| `assets/js/stats.js` | Play counts from Roblox (made by `tools/update-stats.mjs`, not by hand) |
+| `assets/js/road-scenes.js` | The 3D scene for each game |
+| `assets/js/road.js` | The road, the truck, the camera and the drawing |
+| `assets/js/site.js`, `assets/css/site.css` | The game popup and shared styles |
+| `1-night-road.html` | Forwards an old link to the front page |
 
-Adding a game to `games.js` adds it to all three. For its own look it also needs:
+## Adding a game
 
-- **Night road:** a scene in `road-scenes.js` (until then it gets a plain one)
-- **Big type and Block moon:** a square picture at `assets/img/round/<slug>.webp`
-- **Block moon:** the same picture, embedded in `moon-art.js` (until then the moon is a plain colour)
+1. Add it to `assets/js/games.js`, with its pictures in `assets/img/games/<slug>/`. The list order is the order of the stops.
+2. Run `node tools/update-stats.mjs` to fetch its play count.
+3. Add a scene with the same slug to `assets/js/road-scenes.js`. Until then it gets a plain one.
+4. Add its link to the `<noscript>` list in `index.html`.
 
-Versions 1 and 3 use WebGL. Without it they fall back to the games' pictures. All three hold still when the visitor has reduced motion turned on.
+The 3D needs WebGL 2. Without it, each stop shows the game's picture instead. Everything holds still when the visitor has reduced motion turned on.
