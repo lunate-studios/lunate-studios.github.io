@@ -177,6 +177,8 @@
 
   // Bright colours level off, then the screen's own curve. A processor is slow at powers, so it gets sums and roots that come to the same.
   const TONE = soft ? "c=sqrt(1.-1./(1.+c*(1.5+c*(1.125+c*(.5625+c*(.2109+c*.0633))))));vec3 q=sqrt(c);c=.7906*c+.2947*q-.0853*sqrt(q);" : "c=pow(1.-exp(-c*1.5),vec3(.4545));";
+  // A processor working through a shader is slow at loops, and an "if ... else" skips more than an early return. Graphics chips don't mind.
+  const lamps = (line) => [0, 1, 2, 3].map((i) => `{${line.replaceAll("[i]", `[${i}]`)}}`).join("");
   // Shared by all of them. uNs is a square of random numbers, for dirt, wear and ripples.
   const COMMON = `#version 300 es
   precision highp float; precision highp int; precision highp sampler2DShadow;
@@ -185,17 +187,21 @@
   float ns(vec2 p){return ns2(p).r;}
   float tap(vec3 c,float x,float y){return textureLod(uSh,vec3(c.x+x*.0008,c.y+y*.0008,c.z),0.);}
   float shade(vec3 w,vec3 n){
-    vec3 c=(uSVP*vec4(w+n*.07,1.)).xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.)return 1.; c.z-=.0012;
+    vec3 c=(uSVP*vec4(w+n*.07,1.)).xyz*.5+.5; float s=1.;
+    if(c.x>=0.&&c.y>=0.&&c.x<=1.&&c.y<=1.&&c.z<=1.){
+      c.z-=.0012;
   #ifdef MIRROR
-    return tap(c,0.,0.);
+      s=tap(c,0.,0.);
   #else
-    // four corners first; the five between them only matter at the edge of a shadow
-    float r=tap(c,-1.,-1.)+tap(c,1.,-1.)+tap(c,-1.,1.)+tap(c,1.,1.); if(r<.001||r>3.999)return r*.25;
-    return (r+tap(c,0.,0.)+tap(c,0.,-1.)+tap(c,0.,1.)+tap(c,-1.,0.)+tap(c,1.,0.))/9.;
+      // four corners first; the five between them only matter at the edge of a shadow
+      float r=tap(c,-1.,-1.)+tap(c,1.,-1.)+tap(c,-1.,1.)+tap(c,1.,1.); s=r*.25;
+      if(r>=.001&&r<=3.999)s=(r+tap(c,0.,0.)+tap(c,0.,-1.)+tap(c,0.,1.)+tap(c,-1.,0.)+tap(c,1.,0.))/9.;
   #endif
+    }
+    return s;
   }
   float away(vec3 w){float dx=w.x-uFoc.x;return max(smoothstep(uFogR.x,uFogR.y,max(dx,0.)+max(0.,-w.z-19.)*.7+max(0.,w.z-8.)*1.5),smoothstep(uFogL.x,uFogL.y,-dx));}
-  vec3 tone(vec3 c){${TONE}c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.26),0.);return mix(c,c*c*(3.-2.*c),.4);}
+  vec3 tone(vec3 c){${TONE}c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.26),0.);return c*(.6+c*(1.2-.8*c));}
   `;
   const BOX_V = `#version 300 es
   layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c0; layout(location=3) in vec3 c1; layout(location=4) in vec3 c2; layout(location=5) in vec3 t; layout(location=6) in vec4 col;
@@ -207,7 +213,9 @@
   gl_Position=uVP*vec4(w,1.);gl_Position.xy+=uShift*gl_Position.w;}`;
   const BOX_F = COMMON + `in vec3 vW,vN,vL,vS; in vec4 vC; out vec4 o;
   void main(){
-    float a=away(vW); if(a>=1.){o=vec4(uFog,1.);return;}   // lost in the dark: nothing else to work out
+    float a=away(vW);
+    if(a>=1.)o=vec4(uFog,1.);   // lost in the dark: nothing else to work out
+    else{
     vec3 N=vN,b=vC.rgb,c; float m=floor(vC.a+.5);
     if(m==1.)c=b*2.1;   // lights
     else{
@@ -215,12 +223,12 @@
       if(m==3.){float w=sin(vW.x*1.7+uT*1.1+sin(vW.z*1.3+uT*.7)*1.2)*sin(vW.z*1.9-uT*.9);b*=.8+.5*smoothstep(.45,.95,w);}
       vec3 L=mix(vec3(.085,.07,.18),vec3(.24,.235,.50),N.y*.5+.5);
       float sh=shade(vW,N); L+=vec3(.95,.98,1.35)*max(dot(N,uSun),0.)*sh*1.3;
-      for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);L+=uLc[i]/(1.+r2*uLp[i].w)*(max(dot(N,l)*inversesqrt(r2),0.)*.9+.1);}
+      ${lamps("vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);L+=uLc[i]/(1.+r2*uLp[i].w)*(max(dot(N,l)*inversesqrt(r2),0.)*.9+.1);")}
       L*=mix(.62,1.,smoothstep(.2,1.7,vW.y));
       c=b*L*(1.+.45*rim);
       if(m>1.){   // glass and water shine
         vec3 V=normalize(uEye-vW),R=reflect(-V,N),s=vec3(0.); float f=pow(1.-max(dot(N,V),0.),3.);
-        for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);s+=uLc[i]/(1.+r2*uLp[i].w)*pow(max(dot(R,l)*inversesqrt(r2),0.),30.);}
+        ${lamps("vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);s+=uLc[i]/(1.+r2*uLp[i].w)*pow(max(dot(R,l)*inversesqrt(r2),0.),30.);")}
         c+=(m==2.?vec3(.05,.05,.12)*(.1+2.*f):vec3(.10,.11,.24)*(.2+f))+s*.8+vec3(.9,.95,1.2)*pow(max(dot(R,uSun),0.),50.)*sh;
       }
     }
@@ -229,6 +237,7 @@
     c*=exp(-vW.y*.16);
   #endif
     o=vec4(mix(c,uFog,a),1.);
+    }
   }`;
   const DEPTH_V = `#version 300 es
   layout(location=0) in vec3 p; layout(location=2) in vec3 c0; layout(location=3) in vec3 c1; layout(location=4) in vec3 c2; layout(location=5) in vec3 t; layout(location=6) in vec4 col; uniform mat4 uSVP; uniform bool uLive;
@@ -255,19 +264,21 @@
   const FLOOR_F = COMMON + MOONLIGHT + `in vec3 vW; in vec2 vU; uniform vec3 uTruck; out vec4 o;
   void main(){
     float a=away(vW),sh=1.; vec3 V=normalize(uEye-vW),mo=moon(V);
-    if(a>=1.){o=vec4(uFog+mo,1.);return;}
+    if(a>=1.)o=vec4(uFog+mo,1.);
+    else{
     if(vW.z<-3.||abs(vW.x-uTruck.x-.5)<5.&&vW.z<6.)sh=shade(vW,vec3(0,1,0));   // nothing else throws a shadow on the road
     float g=ns(vW.xz*21.),n=ns(vW.xz*2.3),road=smoothstep(7.3,7.15,vW.z)*smoothstep(-5.,-4.85,vW.z);
     vec2 j=(ns2(vW.xz*5.)-.5)*.03; vec3 N=normalize(vec3(j.x,1.,j.y)),R=reflect(-V,N);
     vec3 b=mix(vec3(.010,.009,.024),vec3(.017,.016,.026),road)*(.6+.8*g);
     vec3 L=vec3(.55,.56,.95)*(.45+.9*sh),sp=vec3(0.);
-    for(int i=0;i<4;i++){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l),k=1./(1.+r2*uLp[i].w),n=inversesqrt(r2),s=max(dot(R,l)*n,0.);s*=s;float s8=s*s;s8*=s8;L+=uLc[i]*(k*n*2.2*l.y);sp+=uLc[i]*(k*s8*s8*s8*s*.8);}   // to the power of 26
-    vec2 h=vW.xz-uTruck.xz-vec2(2.4,0.); if(h.x>0.)L+=vec3(1.,.86,.55)*26.*smoothstep(0.,1.6,h.x)*exp(-h.x*.2-h.y*h.y/(.35+.11*h.x*h.x));
+    ${lamps("vec3 l=uLp[i].xyz-vW;float r2=dot(l,l),k=1./(1.+r2*uLp[i].w),n=inversesqrt(r2),s=max(dot(R,l)*n,0.);s*=s;float s8=s*s;s8*=s8;L+=uLc[i]*(k*n*2.2*l.y);sp+=uLc[i]*(k*s8*s8*s8*s*.8);")}   // to the power of 26
+    vec2 h=vW.xz-uTruck.xz-vec2(2.4,0.); float q=h.x*.2+h.y*h.y/(.35+.11*h.x*h.x); if(h.x>0.&&q<10.)L+=vec3(1.,.86,.55)*26.*smoothstep(0.,1.6,h.x)*exp(-q);   // its headlights
     vec3 c=b*L+sp*(.35+.65*n);
     float paint=(step(fract(vW.x/4.),.55)*smoothstep(.13,.1,abs(vW.z-2.35))+smoothstep(.1,.07,abs(vW.z-6.8)))*road;
     if(paint>0.){paint=clamp(paint*smoothstep(.12,.42,ns(vW.xz*8.)*.7+ns(vW.xz*2.)*.4),0.,1.);c=mix(c,vec3(.62,.56,.42)*(L*.16+.05),paint*.95);}
     float f=pow(1.-max(dot(N,V),0.),2.),alpha=1.-clamp(mix(.30,.40,road)*(.7+.5*n)+f*.45,0.,.75)*(1.-paint*.7);
     o=vec4(mix(tone(c),uFog,a)+mo,mix(alpha,1.,max(a,length(mo)*.6)));
+    }
   }`;
   const PAINT_F = COMMON + `in vec3 vW; in vec2 vU; uniform sampler2D uTex; uniform vec3 uTint; out vec4 o;
   void main(){
@@ -416,9 +427,14 @@
   // Where the processor has to do the drawing, the browser keeps the last picture, and while the truck stands still
   // only the squares where something moves are drawn again. It comes to the same picture for a fraction of the work.
   const SIDE = 8, HIDDEN = 1, LOST = 2, prior = { boxes: new Float32Array(0), glow: [], beat: 0, view: null };
-  let picked = new Float32Array(0);
+  // The corners of a box (0 to 7) and where the sun drops them on the road (8 to 15), and the edges between them, two by two.
+  const px = new Float32Array(16), py = new Float32Array(16), edges = [], way = [];
+  for (let k = 0; k < 8; k++) for (const b of [1, 2, 4]) if (!(k & b)) edges.push(k, k | b);
+  way.push(...edges, ...edges.map((k) => k + 8)); for (let k = 0; k < 8; k++) way.push(k, k + 8);
+  let picked = new Float32Array(0), on = new Uint8Array(0), lo, hi, sums;
   function moved(VP, shift, SVP, view, eye, dist, fogL, fogR, near, from, many, moon, beat) {
-    const w = canvas.width / 2, h = canvas.height / 2, wide = Math.ceil(canvas.width / SIDE), high = Math.ceil(canvas.height / SIDE), on = new Uint8Array(wide * high), sun = [1e9, 1e9, -1e9, -1e9];
+    const w = canvas.width / 2, h = canvas.height / 2, wide = Math.ceil(canvas.width / SIDE), high = Math.ceil(canvas.height / SIDE), row = wide + 1, dots = h / tan(FOV / 2), sun = [1e9, 1e9, -1e9, -1e9];
+    if (on.length === wide * high && lo.length === high) on.fill(0); else { on = new Uint8Array(wide * high); lo = new Float32Array(high); hi = new Float32Array(high); sums = [0, 1].map(() => new Int32Array(row * (high + 1))); }
     const along = (M, k, x, y, z) => M[k] * x + M[k + 4] * y + M[k + 8] * z;
     // How far a box reaches from its middle, along one row of a matrix. up = -1 is its reflection.
     const reach = (M, k, f, i, up = 1) => (Math.abs(along(M, k, f[i], f[i + 1] * up, f[i + 2])) + Math.abs(along(M, k, f[i + 3], f[i + 4] * up, f[i + 5])) + Math.abs(along(M, k, f[i + 6], f[i + 7] * up, f[i + 8]))) / 2;
@@ -432,14 +448,14 @@
     // and where every box that stands still shows up: in the picture, in the road, and in the sun's view.
     if (!prior.view) {
       const t = tan(FOV / 2), z = [view.m[2], view.m[6], view.m[10]], no = new Uint8Array(wide * high), spots = new Int16Array(many * 12);
-      const corner = Array.from({ length: (wide + 1) * (high + 1) }, (_, n) => {
-        const X = (((n % (wide + 1)) * SIDE) / w - 1 - shift[0]) * t * (w / h), Y = ((Math.floor(n / (wide + 1)) * SIDE) / h - 1 - shift[1]) * t, d = [0, 1, 2].map((k) => view.x[k] * X + view.y[k] * Y - z[k]);
+      const corner = Array.from({ length: row * (high + 1) }, (_, n) => {
+        const X = (((n % row) * SIDE) / w - 1 - shift[0]) * t * (w / h), Y = ((Math.floor(n / row) * SIDE) / h - 1 - shift[1]) * t, d = [0, 1, 2].map((k) => view.x[k] * X + view.y[k] * Y - z[k]);
         if (d[1] >= 0) return [-1, 0];
         const gx = eye[0] - (d[0] * eye[1]) / d[1], gz = eye[2] - (d[2] * eye[1]) / d[1], far = gx - eye[0] + back[0] * cos(PITCH) * dist;
         return [near.findIndex((s) => Math.abs(gx - s.x) < 9.4 && gz > FRONT - 14.4 && gz < FRONT + 0.4), Math.max(ramp(...fogR, far - 0.5), ramp(...fogL, -far))];
       });
       for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
-        const n = y * (wide + 1) + x, all = [corner[n], corner[n + 1], corner[n + wide + 1], corner[n + wide + 2]];
+        const n = y * row + x, all = [corner[n], corner[n + 1], corner[n + row], corner[n + row + 1]];
         no[y * wide + x] = (all[0][0] >= 0 && all.every((c) => c[0] === all[0][0]) && HIDDEN) | (all.every((c) => c[1] > 0.995) && LOST);
       }
       for (let j = 0; j < many; j++) {
@@ -451,17 +467,39 @@
       prior.view = { no, spots };
     }
     const { no, spots } = prior.view;
-    const mark = ([a, b, c, d], skip = 0) => { for (; c <= d; c++) for (let n = c * wide + a; n <= c * wide + b; n++) if (!(no[n] & skip)) on[n] = 1; };
-
-    // A box shows up in three places: itself, its reflection, and its shadow, somewhere on the way down to the road.
-    const box = (f, i, shadow, skip = 0) => {
-      const x = f[i + 9], y = f[i + 10], z = f[i + 11], tall = (Math.abs(f[i + 1]) + Math.abs(f[i + 4]) + Math.abs(f[i + 7])) / 2, drop = shadow ? (y + tall) / SUN[1] : 0;
-      for (const up of [1, -1]) {
-        const dx = reach(VP, 0, f, i, up), dy = reach(VP, 1, f, i, up), dw = reach(VP, 3, f, i, up), steps = Math.ceil((drop * hypot(along(VP, 0, SUN[0], SUN[1] * up, SUN[2]) * w, along(VP, 1, SUN[0], SUN[1] * up, SUN[2]) * h)) / dist / SIDE);
-        for (let n = 0; n <= steps; n++) {
-          const s = n && (drop * n) / steps, Y = y - SUN[1] * s;
-          mark(squares(x - SUN[0] * s, Y * up, z - SUN[2] * s, dx, dy, dw, n ? 11 : 2), up < 0 && Y > tall ? HIDDEN : skip);
+    let x0 = wide, y0 = high, x1 = 0, y1 = 0;   // everything marked lies in here
+    const mark = (y, a, b, skip) => {
+      if (a < 0) a = 0; if (b >= wide) b = wide - 1; if (a > b) return;
+      if (a < x0) x0 = a; if (b >= x1) x1 = b + 1; if (y < y0) y0 = y; if (y >= y1) y1 = y + 1;
+      for (let n = y * wide + a, e = y * wide + b; n <= e; n++) if (!(no[n] & skip)) on[n] = 1;
+    };
+    const area = ([a, b, c, d], skip = 0) => { for (; c <= d; c++) mark(c, a, b, skip); };
+    // The squares an outline touches: in every row from the leftmost to the rightmost place its edges reach, and a margin around it.
+    const fill = (list, count, margin, skip) => {
+      let a = 1e9, b = -1e9; for (let k = 0; k < count; k++) { if (py[k] < a) a = py[k]; if (py[k] > b) b = py[k]; }
+      a = Math.max(0, Math.floor((a - margin) / SIDE)); b = Math.min(high - 1, Math.floor((b + margin) / SIDE));
+      for (let y = a; y <= b; y++) { lo[y] = 1e9; hi[y] = -1e9; }
+      for (let k = 0; k < list.length; k += 2) {
+        const X = px[list[k]], Y = py[list[k]], dx = px[list[k + 1]] - X, dy = py[list[k + 1]] - Y, e = Math.min(b, Math.floor((Math.max(Y, Y + dy) + margin) / SIDE));
+        for (let y = Math.max(a, Math.floor((Math.min(Y, Y + dy) - margin) / SIDE)); y <= e; y++) {
+          const flat = Math.abs(dy) < 0.01, p = X + dx * (flat ? 0 : clamp((y * SIDE - margin - Y) / dy)), q = X + dx * (flat ? 1 : clamp(((y + 1) * SIDE + margin - Y) / dy));
+          if (p < lo[y]) lo[y] = p; if (q < lo[y]) lo[y] = q; if (p > hi[y]) hi[y] = p; if (q > hi[y]) hi[y] = q;
         }
+      }
+      for (let y = a; y <= b; y++) mark(y, Math.floor((lo[y] - margin) / SIDE), Math.floor((hi[y] + margin) / SIDE), skip);
+    };
+    // A box shows up in three places: itself, its reflection, and its shadow, somewhere on the way down to the road.
+    const blur = 0.0032 / hypot(SVP[0], SVP[4], SVP[8]) + 0.09;   // how far the soft edge of a shadow reaches
+    const box = (f, i, shadow, skip = 0) => {
+      const above = f[i + 10] > (Math.abs(f[i + 1]) + Math.abs(f[i + 4]) + Math.abs(f[i + 7])) / 2; let W = 1;
+      for (const up of [1, -1]) {
+        for (let k = 0; k < (shadow ? 16 : 8); k++) {
+          const a = k & 1 ? 0.5 : -0.5, b = k & 2 ? 0.5 : -0.5, c = k & 4 ? 0.5 : -0.5;
+          let x = f[i + 9] + f[i] * a + f[i + 3] * b + f[i + 6] * c, y = f[i + 10] + f[i + 1] * a + f[i + 4] * b + f[i + 7] * c, z = f[i + 11] + f[i + 2] * a + f[i + 5] * b + f[i + 8] * c;
+          if (k > 7 && y > 0) { const s = y / SUN[1]; x -= SUN[0] * s; y = 0; z -= SUN[2] * s; }
+          y *= up; W = along(VP, 3, x, y, z) + VP[15]; px[k] = ((along(VP, 0, x, y, z) + VP[12]) / W + shift[0] + 1) * w; py[k] = ((along(VP, 1, x, y, z) + VP[13]) / W + shift[1] + 1) * h;
+        }
+        fill(shadow ? way : edges, shadow ? 16 : 8, shadow ? (blur * dots) / W + 1 : 2, up < 0 && above ? HIDDEN : skip);
       }
       if (shadow) { const [a, b, c, d] = inSun(f, i); sun[0] = Math.min(sun[0], a); sun[1] = Math.min(sun[1], c); sun[2] = Math.max(sun[2], b); sun[3] = Math.max(sun[3], d); }
     };
@@ -471,41 +509,41 @@
       for (let k = 0; same && k < 16; k++) same = now[i + k] === was[i + k];
       if (!same) { if (i < was.length) box(was, i, was[i + 15] !== 1); if (i < count) box(now, i, now[i + 15] !== 1); }
     }
-    const spot = (x, y, z, r, edge) => mark(squares(x, y, z, (r * h) / w / tan(FOV / 2), r / tan(FOV / 2), 0, edge));
-    for (let i = 0; i < Math.max(live.glow.length, prior.glow.length); i += 8) if ([0, 1, 2, 3, 4, 5, 6].some((k) => live.glow[i + k] !== prior.glow[i + k])) for (const g of [prior.glow, live.glow]) if (i < g.length) spot(g[i], g[i + 1], g[i + 2], g[i + 3] / 2, 2);
+    const spot = (x, y, z, r, edge) => area(squares(x, y, z, (r * h) / w / tan(FOV / 2), r / tan(FOV / 2), 0, edge));
+    for (let i = 0; i < Math.max(live.glow.length, prior.glow.length); i += 8) if ([0, 1, 2, 3, 4, 5, 6].some((k) => live.glow[i + k] !== prior.glow[i + k])) for (const g of [prior.glow, live.glow]) if (i < g.length) spot(g[i], g[i + 1], g[i + 2], g[i + 3] / 2, 1);
     if (beat !== prior.beat) {
-      for (const s of near) for (const i of s.water) box(world.f, i * 16, false, world.f[i * 16 + 4] < 0.2 ? LOST : 0);
+      for (const s of near) for (const i of s.water) box(world.f, i * 16, false, world.f[i * 16 + 10] < 0.7 ? LOST : 0);   // the dark is worked out for the road, so it only counts for water as low as that
       if (moon) spot(...moon, 0);
     }
 
     // Neighbouring squares become one patch: left, bottom, right and top, from -1 to 1.
-    const patches = [], frame = [wide, high, 0, 0]; let above = [];
-    for (let y = 0; y < high; y++) {
+    const patches = []; let above = [];
+    for (let y = y0; y < y1; y++) {
       const here = [];
-      for (let x = 0; x < wide; x++) if (on[y * wide + x]) {
-        let e = x; while (e < wide && on[y * wide + e]) e++;
+      for (let x = x0; x < x1; x++) if (on[y * wide + x]) {
+        let e = x; while (e < x1 && on[y * wide + e]) e++;
         const p = above.find((q) => q[0] === x && q[2] === e) || (patches.push([x, y, e, y]), patches[patches.length - 1]);
-        p[3] = y + 1; here.push(p); frame[0] = Math.min(frame[0], x); frame[1] = Math.min(frame[1], y); frame[2] = Math.max(frame[2], e); frame[3] = y + 1; x = e;
+        p[3] = y + 1; here.push(p); x = e;
       }
       above = here;
     }
     if (!patches.length) return null;
 
     // Of the boxes that stand still, only those that show up in a patch, in the road there, or in the sun's way are needed.
-    const row = wide + 1, counted = (off) => {   // how many squares are on, up to here
-      const sum = new Int32Array(row * (high + 1));
-      for (let y = 0; y < high; y++) for (let x = 0, n = 0; x < wide; x++) { n += on[y * wide + x] && !(no[y * wide + x] & off); sum[(y + 1) * row + x + 1] = sum[y * row + x + 1] + n; }
-      return (k) => { const [a, b, c, d] = [spots[k], spots[k + 1] + 1, spots[k + 2], spots[k + 3] + 1]; return a < b && c < d && sum[d * row + b] - sum[c * row + b] - sum[d * row + a] + sum[c * row + a] > 0; };
+    const counted = (sum, off) => {   // how many squares are on, up to here
+      sum.fill(0, y0 * row + x0, y0 * row + x1 + 1);
+      for (let y = y0; y < y1; y++) { let n = (sum[(y + 1) * row + x0] = 0); for (let x = x0; x < x1; x++) { const q = y * wide + x; if (on[q] && !(no[q] & off)) n++; sum[(y + 1) * row + x + 1] = sum[y * row + x + 1] + n; } }
+      return (k) => { const a = Math.max(x0, spots[k]), b = Math.min(x1, spots[k + 1] + 1), c = Math.max(y0, spots[k + 2]), d = Math.min(y1, spots[k + 3] + 1); return a < b && c < d && sum[d * row + b] - sum[c * row + b] - sum[d * row + a] + sum[c * row + a] > 0; };
     };
-    const shows = counted(0), mirrors = counted(HIDDEN), q = spots;
+    const shows = counted(sums[0], 0), mirrors = counted(sums[1], HIDDEN);
     if (picked.length < many * 48) picked = new Float32Array(many * 48);
     const lists = []; let n = 0;
-    for (const wanted of [shows, (k) => mirrors(k + 4), (k) => q[k + 8] < sun[2] + 4 && q[k + 9] > sun[0] - 4 && q[k + 10] < sun[3] + 4 && q[k + 11] > sun[1] - 4]) {
+    for (const wanted of [shows, (k) => mirrors(k + 4), (k) => spots[k + 8] < sun[2] + 4 && spots[k + 9] > sun[0] - 4 && spots[k + 10] < sun[3] + 4 && spots[k + 11] > sun[1] - 4]) {
       const start = n;
       for (let j = 0; j < many; j++) if (wanted(j * 12)) picked.set(world.f.subarray((from + j) * 16, (from + j) * 16 + 16), n++ * 16);
       lists.push([start, n - start]);
     }
-    return { patches: new Float32Array(patches.flatMap(([a, b, c, d]) => [(a * SIDE) / w - 1, (b * SIDE) / h - 1, (c * SIDE) / w - 1, (d * SIDE) / h - 1])), frame: [frame[0] * SIDE, frame[1] * SIDE, (frame[2] - frame[0]) * SIDE, (frame[3] - frame[1]) * SIDE], sun, lists, boxes: picked.subarray(0, n * 16) };
+    return { patches: new Float32Array(patches.flatMap(([a, b, c, d]) => [(a * SIDE) / w - 1, (b * SIDE) / h - 1, (c * SIDE) / w - 1, (d * SIDE) / h - 1])), frame: [x0 * SIDE, y0 * SIDE, (x1 - x0) * SIDE, (y1 - y0) * SIDE], sun, lists, boxes: picked.subarray(0, n * 16) };
   }
 
   // Text fades before it can slide over the header or the route.
@@ -609,7 +647,7 @@
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...FOG, 1);
     if (part) {   // everything counts as covered, except for the patches
-      gl.scissor(...part.frame); gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1);
+      gl.disable(gl.SCISSOR_TEST); gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1); gl.enable(gl.SCISSOR_TEST); gl.scissor(...part.frame);   // clearing all of it is quicker than a part
       gl.useProgram(patch.p); gl.uniform3fv(patch.at.uFog, FOG); gl.depthFunc(gl.ALWAYS);
       gl.bindVertexArray(patchVao); gl.bindBuffer(gl.ARRAY_BUFFER, patchBuf); gl.bufferData(gl.ARRAY_BUFFER, part.patches, gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, part.patches.length / 4);
       gl.depthFunc(gl.LESS);
