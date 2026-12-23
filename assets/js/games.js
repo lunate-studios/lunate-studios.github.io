@@ -7,7 +7,6 @@
   - "images" fill the popup. They live in assets/img/games/<slug>/.
   - "accent" colours the game's button, dot and light. Pick a light, strong
     colour: the text on it is near-black.
-  - "repo" is the public code, or null when there isn't any.
   - The 3D scene is in road-scenes.js, under the same slug.
   - Play counts and favorites are NOT typed here. They come from stats.js,
     which `node tools/update-stats.mjs` refreshes from Roblox.
@@ -15,7 +14,6 @@
 window.LUNATE = {
   groupId: 261071327,
   communityUrl: "https://www.roblox.com/communities/261071327/Lunate-Studios",
-  githubUrl: "https://github.com/suadalam",
 
   games: [
     {
@@ -23,7 +21,6 @@ window.LUNATE = {
       name: "Seal A Driveway",
       universeId: 10638354731,
       placeId: 120014184236770,
-      repo: null,
       genre: "Simulator",
       accent: "#f2c94c",
       tagline: "Pour the sealer, drag the squeegee, and turn every inch of asphalt glossy black.",
@@ -51,7 +48,6 @@ window.LUNATE = {
       name: "Shovel A Driveway",
       universeId: 10772028115,
       placeId: 98047140834705,
-      repo: null,
       genre: "Simulator",
       accent: "#8fdcff",
       tagline: "Clear the snow, sell it at the Snow Cruncher, and work your way up to a plow truck.",
@@ -76,7 +72,6 @@ window.LUNATE = {
       name: "Design a Drink",
       universeId: 10775475434,
       placeId: 70997673982331,
-      repo: null,
       genre: "Cafe tycoon",
       accent: "#ff93b8",
       tagline: "Pull the espresso, steam the milk, and draw latte art on every cup.",
@@ -103,7 +98,6 @@ window.LUNATE = {
       name: "Paint a House",
       universeId: 10764404426,
       placeId: 118564698121472,
-      repo: null,
       genre: "Co-op simulator",
       accent: "#6d8bff",
       tagline: "Pick a colour, load up the truck, and paint the whole house inside and out.",
@@ -130,7 +124,6 @@ window.LUNATE = {
       name: "Clean the Beach",
       universeId: 10738251346,
       placeId: 98491176124242,
-      repo: "https://github.com/suadalam/clean-the-beach",
       genre: "Simulator",
       accent: "#2fd4c0",
       tagline: "Rake the shore, wash your finds, and fill the Index across four islands.",

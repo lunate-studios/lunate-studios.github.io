@@ -28,8 +28,8 @@
       )
       .join("") +
     `<section id="join" style="--accent:#cbbcff"><div class="panel wide"><h2>Join ${compact(members)} players</h2>
-      <p>The Lunate Studios community gets new games and updates first. The code for ${esc(Lunate.code.of)} is on GitHub.</p>
-      <div class="row"><a class="btn btn-main" href="${esc(site.communityUrl)}" target="_blank" rel="noopener">Join on Roblox</a><a class="btn btn-line" href="${esc(Lunate.code.url)}" target="_blank" rel="noopener">Read the code</a></div>
+      <p>The Lunate Studios community gets new games and updates first.</p>
+      <div class="row"><a class="btn btn-main" href="${esc(site.communityUrl)}" target="_blank" rel="noopener">Join on Roblox</a></div>
       <p style="color:var(--muted);font-size:.86rem">Play counts from Roblox, ${updated}.</p></div></section>`
   );
 

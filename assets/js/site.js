@@ -58,7 +58,7 @@ window.Lunate = (() => {
       <div class="g-text">
         <h2 id="g-title">${esc(g.name)}</h2>
         <p class="g-tag">${esc(g.tagline)}</p>
-        <div class="g-btns">${playLink(g)}${g.repo ? `<a class="btn btn-line" href="${esc(g.repo)}" target="_blank" rel="noopener">See the code</a>` : ""}</div>
+        <div class="g-btns">${playLink(g)}</div>
         <p>${esc(g.description)}</p>
         <ul>${(g.features || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
         <p class="g-nums">${esc(g.genre)}. ${compact(g.plays)} plays, ${compact(g.favorites)} favorites${g.maxPlayers > 1 ? `, up to ${g.maxPlayers} players` : ""}.</p>
@@ -111,8 +111,5 @@ window.Lunate = (() => {
   const direct = location.hash.match(/^#game\/(.+)/);
   if (direct) addEventListener("load", () => openGame(direct[1], true));
 
-  // Not every game's code is public, so the wording and the link follow the list.
-  const open = games.filter((g) => g.repo), n = open.length;
-  const code = n === 1 ? { of: open[0].name, url: open[0].repo } : { of: n === games.length ? `all ${n} games` : `${n} of the ${games.length} games`, url: site.githubUrl };
-  return { code, site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
+  return { site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
 })();
