@@ -48,6 +48,18 @@ window.RoadScenes = (() => {
     k.b(x + 0.85, 4.12, z, 0.5, 0.18, 0.4, "#ffe2a0", 1);
     k.glow(x + 0.85, 4.1, z, 2.6, "#ffc766", 0.75);
   };
+  // A round slab: strips across the middle, each turned a little further. Their tops differ by a hair, or they would flicker.
+  // The highest has to be drawn first, so the others skip what it covers: that's the last one while building, and the first one in live (hair < 0).
+  const disc = (k, x, y, z, r, h, c, m, n = 6, hair = 0.003) => { for (let i = 0; i < n; i++) k.r(x, y + h / 2 + i * hair, z, 2 * r * Math.tan(PI / n / 2), h, 2 * r, c, (i * PI) / n, 0, 0, m); };
+  // A heart that stands on y. s is the size of one of its five steps.
+  const heart = (k, x, y, z, s, d, c) => { for (const [a, b, w] of [[-1.5, 3, 2], [1.5, 3, 2], [0, 2, 5], [0, 1, 3], [0, 0, 1]]) k.b(x + a * s, y + b * s, z, w * s, s * 1.02, d, c); };
+
+  // What gets drawn in the cup, back row first, and in which drink.
+  const LATTE = [
+    { drink: "#a86029", rows: ["..##...##..", ".####.####.", "###########", "###########", ".#########.", "..#######..", "...#####...", "....###....", ".....#....."] },
+    { drink: "#6fa035", rows: ["..#.....#..", "..##...##..", ".###...###.", ".#########.", "###########", "##.#####.##", "##.#####.##", "#####.#####", ".###.#.###.", "..#######.."] },
+    { drink: "#7d59d6", rows: ["...##......", "..##....#..", ".###...###.", ".##.....#..", "###........", "###........", "####.....#.", ".#########.", "..#######..", "....###...."] },
+  ];
 
   const scenes = {
     /* ---------- Seal A Driveway ---------- */
@@ -184,6 +196,132 @@ window.RoadScenes = (() => {
         for (let i = 0; i < 15; i++) { const lit = (i + ((t * 1.6) | 0)) % 3; k.b(-3.2 + i * 0.86, 3.78 + abs((i % 4) - 2) * 0.1, -7.3, 0.24, 0.24, 0.24, bulbs[i % 5], lit ? 1 : 0); }
         for (let i = 0; i < 6; i++) { const f = (t * 0.22 + i / 6) % 1, r = 0.4 + f * 0.9; k.r(6.7 + f * 0.9, 8.4 + f * 2.6, -12, r, r, r, "#aab3cf", f * 3, f * 2); }
         for (const [px, py, pz, o] of this.snow) k.b(px + sin(t + o) * 0.3, 9 - ((py + t * 0.8) % 9), pz, 0.1, 0.1, 0.1, "#ffffff", 1);
+      },
+    },
+
+    /* ---------- Design a Drink: a cafe, and a cup large enough to draw in ---------- */
+    "design-a-drink": {
+      ground: "#c9935f",
+      build(k) {
+        const PINK = "#f4a3b9", ROSE = "#e76f90", CREAM = "#fff3e2", MINT = "#7fcb9c", WOOD = "#b97f50", BROWN = "#5b3524";
+        for (let i = 1; i < 12; i++) k.b(0, 0, -i * 1.2, 18.3, 0.02, 0.07, "#96683f");
+        // the cafe
+        k.b(-0.3, 0, -11.1, 14.6, 4.5, 5.2, PINK);
+        k.b(-0.3, 0, -11.1, 14.8, 0.5, 5.36, ROSE);
+        k.b(-0.3, 4.5, -11.1, 15.2, 0.42, 5.8, CREAM);
+        k.b(-0.3, 4.92, -11.1, 14.5, 0.03, 5.1, "#a88fb8");
+        k.b(-7.66, 1.4, -11, 0.14, 2, 2.6, CREAM);
+        k.b(-7.72, 1.56, -11, 0.14, 1.68, 2.2, "#ffd98a", 1);
+        k.b(-0.6, 0, -8.42, 1.9, 3.2, 0.16, CREAM);
+        k.b(-0.6, 0, -8.34, 1.5, 2.95, 0.16, MINT);
+        k.b(-0.6, 1.5, -8.26, 0.9, 1.1, 0.12, "#ffd98a", 1);
+        for (const x of [2.6, 5.4]) {
+          k.b(x, 1.5, -8.42, 2.3, 2.3, 0.16, CREAM);
+          k.b(x, 1.66, -8.34, 1.94, 1.98, 0.14, "#ffd08a", 1);
+          k.b(x, 1.66, -8.26, 0.12, 1.98, 0.1, CREAM);
+        }
+        // the counter, with an espresso machine and today's cups
+        k.b(-4.6, 1.2, -8.42, 5, 2.2, 0.16, CREAM);
+        k.b(-4.6, 1.35, -8.34, 4.6, 1.9, 0.14, "#ffcf8f", 1);
+        k.b(-4.6, 0, -6.95, 5.4, 1.2, 0.9, ROSE);
+        k.b(-4.6, 1.2, -6.95, 5.8, 0.14, 1.2, "#e3b888");
+        for (const x of [-6.4, -4.6, -2.8]) heart(k, x, 0.38, -6.5, 0.11, 0.08, CREAM);
+        k.b(-6.4, 1.34, -7, 1.3, 0.95, 0.8, "#ff9dba");
+        k.b(-6.4, 2.29, -7, 1.4, 0.12, 0.9, "#d5dae6", 2);
+        k.b(-6.4, 1.72, -6.5, 0.18, 0.14, 0.5, "#4a2c20");
+        for (const [x, c] of [[-3.3, "#ff93b8"], [-2.8, MINT], [-2.3, "#ff93b8"]]) { k.b(x, 1.34, -6.8, 0.32, 0.42, 0.32, "#ffffff"); k.b(x, 1.42, -6.8, 0.35, 0.18, 0.35, c); }
+        for (let i = 0; i < 10; i++) {
+          const x = -4.6 + (i - 4.5) * 0.62, c = i % 2 ? CREAM : MINT;
+          k.r(x, 3.86, -7.76, 0.62, 0.1, 1.66, c, 0, 0.42);
+          k.b(x, 3.12, -7.02, 0.62, 0.42, 0.1, c);
+        }
+        // the sign on the roof
+        k.b(-4.6, 4.92, -8.7, 5.4, 2.3, 0.3, ROSE);
+        k.b(-4.6, 5.2, -8.52, 4.7, 1.74, 0.1, CREAM);
+        k.b(-4.7, 5.5, -8.44, 1, 0.72, 0.08, BROWN); k.b(-4.7, 5.34, -8.44, 1.6, 0.12, 0.08, BROWN);
+        k.b(-4.04, 5.62, -8.44, 0.4, 0.46, 0.08, BROWN); k.b(-4.08, 5.75, -8.42, 0.2, 0.2, 0.08, CREAM);
+        for (const [x, y] of [[-4.95, 6.34], [-4.7, 6.44], [-4.45, 6.34]]) k.b(x, y, -8.44, 0.11, 0.3, 0.08, BROWN);
+        heart(k, -6.1, 5.6, -8.46, 0.18, 0.08, "#e23d74"); heart(k, -3.1, 5.6, -8.46, 0.18, 0.08, "#e23d74");
+        this.bulbs = Array.from({ length: 24 }, (_, i) => (i < 9 ? [i * 0.65, 2.12] : i < 12 ? [5.2, 2.12 - (i - 8) * 0.51] : i < 21 ? [5.2 - (i - 12) * 0.65, 0.08] : [0, 0.08 + (i - 20) * 0.51]));
+        for (const [x, y] of this.bulbs) k.b(x - 7.2, y + 4.96, -8.5, 0.18, 0.18, 0.14, "#ffe6b0", 1);
+        // a patio up there as well
+        for (const x of [0.4, 2.4, 4.4, 6.4]) k.b(x, 4.92, -8.5, 0.12, 0.8, 0.12, CREAM);
+        k.b(3.4, 5.72, -8.5, 6.1, 0.12, 0.16, CREAM);
+        k.b(3.4, 4.93, -11, 6.2, 0.06, 4.8, WOOD);
+        k.b(4.4, 4.92, -11, 0.16, 2.6, 0.16, CREAM); k.b(4.4, 5.75, -11, 1.4, 0.11, 1.4, CREAM);
+        for (const x of [3.2, 5.6]) k.b(x, 4.92, -11, 0.6, 0.5, 0.6, "#ff93b8");
+        k.b(1, 4.92, -9.4, 0.7, 0.6, 0.7, CREAM); bush(k.at(1, 5.5, -9.4), 0, 0, 0.7);
+        for (let i = 0; i < 4; i++) k.r(4.4, 7.4 + i * 0.24, -11, 3.6 - i * 0.95, 0.26, 3.6 - i * 0.95, i % 2 ? CREAM : MINT, 0.78);
+        // the cup, on its saucer, turned to whoever passes by
+        const F = k.at(2.5, 0, -4.25, -0.62), lean = 0.27, wall = (y, r, h, th, c) => { for (let i = 0; i < 12; i++) { const a = (i * PI) / 6; F.r(sin(a) * r, y + h / 2, cos(a) * r, (r + th / 2 + (h / 2) * sin(lean)) * 0.536, h, th, c, a, lean); } };
+        disc(F, 0, 0, 0, 3.6, 0.11, "#ffffff"); disc(F, 0, 0.11, 0, 2.7, 0.11, "#eadcf0");
+        wall(0.24, 2.19, 0.78, 0.28, "#ffffff"); wall(0.95, 2.6, 2.12, 0.28, "#ffffff"); wall(0.95, 2.56, 1.15, 0.28, "#ff93b8");
+        disc(F, 0, 0.7, 0, 2.1, 0.1, "#6b3f22");
+        heart(F.at(0, 1.5, 2.73, 0, lean), 0, -0.42, 0, 0.2, 0.1, "#ffffff");
+        F.b(-3.35, 2.15, 0, 1.1, 0.4, 0.44, "#ffffff"); F.b(-3.75, 1.1, 0, 0.42, 1.2, 0.44, "#ffffff"); F.b(-3.2, 0.85, 0, 1.3, 0.4, 0.44, "#ffffff");
+        F.b(0, 0, -3.75, 1.8, 1.6, 1.1, WOOD);
+        // a straw with a bend in it
+        const straw = (a, b, n) => { for (let i = 0; i < n; i++) F.rod(a.map((v, j) => v + ((b[j] - v) * i) / n), a.map((v, j) => v + ((b[j] - v) * (i + 1)) / n), 0.17, i % 2 ? "#ffffff" : "#ff5d8a"); };
+        straw([1.9, 1.7, 0.5], [2.95, 4, 0.8], 6); straw([2.95, 4, 0.8], [3.98, 1.98, 1.25], 5);
+        // a table outside, and the delivery scooter
+        k.b(-5.4, 0, -3.2, 0.24, 1.1, 0.24, CREAM); disc(k, -5.4, 1.1, -3.2, 1, 0.11, "#e3b888");
+        for (const [x, z] of [[-7, -3.4], [-3.8, -3.1]]) { k.b(x, 0, z, 0.2, 0.7, 0.2, CREAM); disc(k, x, 0.7, z, 0.5, 0.11, "#ff93b8", 0, 4); }
+        for (const x of [-5.7, -5.1]) { k.b(x, 1.22, -3.2, 0.3, 0.36, 0.3, "#ffffff"); k.b(x, 1.28, -3.2, 0.33, 0.16, 0.33, MINT); }
+        const S = k.at(-2.8, 0, -1.4, 0.25);
+        for (const x of [-0.95, 0.9]) S.r(x, 0.32, 0, 0.64, 0.64, 0.2, "#1c1a2b");
+        S.b(0, 0.36, 0, 1.4, 0.14, 0.5, "#ff6f9a"); S.b(0.7, 0.42, 0, 1, 0.62, 0.52, "#ff6f9a"); S.b(0.45, 1.04, 0, 0.8, 0.14, 0.44, BROWN);
+        S.r(-0.72, 0.92, 0, 0.16, 1.15, 0.56, "#ff6f9a", 0, 0, -0.18); S.b(-0.64, 1.46, 0, 0.12, 0.12, 0.96, "#3a3654"); S.b(-0.8, 1.16, 0, 0.14, 0.24, 0.28, "#fffbe0", 1);
+        S.b(1, 1.18, 0, 0.8, 0.72, 0.76, MINT); heart(S, 1, 1.32, 0.4, 0.09, 0.05, "#ffffff");
+        k.b(8, 0, -9.6, 1, 0.7, 1, CREAM); tree(k.at(8, 0.4, -9.6), 0, 0, 0.72);
+        lamp(k, -8.6, -12.9);
+        // where the milk goes: one stroke after another, front row first, to and fro
+        this.art = LATTE.map(({ rows }) => {
+          const list = []; let at = 0, X, Z;
+          rows.map((r, i) => [...r.matchAll(/#+/g)].map((m) => [m.index, m.index + m[0].length, i])).reverse().forEach((runs, n) => {
+            for (const [p, q, i] of n % 2 ? runs.map(([p, q, i]) => [q, p, i]).reverse() : runs) {
+              const a = (p - 5.5) * 0.37, b = (q - 5.5) * 0.37, z = (i - (rows.length - 1) / 2) * 0.41 - 0.2;
+              if (list.length) at += hypot(a - X, z - Z);
+              list.push({ a, b, z, at, len: abs(b - a) }); at += abs(b - a); X = b; Z = z;
+            }
+          });
+          return { list, total: at };
+        });
+      },
+      live(k, t) {
+        // pour, draw, serve, drink up
+        const T = 11.5, turn = (t + 4.2) / T, n = Math.floor(turn), c = (turn - n) * T, { list, total } = this.art[n % 3], ease = (x) => ((x = clamp(x)), x * x * (3 - 2 * x));
+        const F = k.at(2.5, 0, -4.25, -0.62), low = 1 - ease(c / 1.7) + ease((c - 9) / 2.2), y = 2.84 - low * 2.2, s = 1 - low * 0.23;
+        const D = LATTE[n % 3].drink, MILK = "#fff6e6", STEEL = "#a3adc4", way = clamp((c - 2.1) / 5.2) * total, drawing = c > 2.1 && c < 7.3;
+        const over = ease((c - 1.6) / 0.5);
+        let px = 0.1 + (list[0].a - 0.1) * over, pz = -0.4 + (list[0].z + 0.4) * over, on = false;   // where the milk lands
+        let end = 0;
+        if (c > 2.1) for (const { a, b, z, at, len } of list) {
+          if (way < at) { if (!on) { const f = (way - end) / (at - end); px += (a - px) * f; pz += (z - pz) * f; } break; }   // on the way to the next stroke
+          const f = clamp((way - at) / len); px = a + (b - a) * f; pz = z; on = f < 1; end = at + len;
+        }
+        // the barista, and the jug on its pole. Everything here goes from front to back: what's covered costs nothing.
+        const busy = ease(c / 0.4) * (1 - ease((c - 7.3) / 0.6)), show = ease((c - 7.4) / 0.3) * (1 - ease((c - 9.1) / 0.4)), pour = c > 0.35 && c < 1.65 ? D : drawing && on ? MILK : null;
+        const jx = 1.7 + (px + 0.55 - 1.7) * busy, jy = 4.3 - 0.35 * busy, jz = -2.7 + (pz + 2.7) * busy, J = F.at(jx, jy, jz, 0, 0, busy);
+        J.b(0, -0.45, 0, 0.8, 0.9, 0.8, STEEL, 2); J.b(-0.5, 0.2, 0, 0.3, 0.22, 0.36, STEEL, 2); J.b(0, 0.43, 0, 0.64, 0.04, 0.64, MILK); J.b(0.52, -0.25, 0, 0.14, 0.6, 0.16, "#7f89a3", 2);
+        const wide = pour === D ? 0.3 : 0.15, top = jy - 0.22;
+        if (pour) F.b(px, y, pz, wide, Math.max(0.1, top - y), wide, pour); else J.b(0, -0.2, 0, 0.1, 0.1, 0.1, MILK);
+        const face = Math.atan2(px, pz + 7) * 0.8 * busy, M = F.at(0, 1.6, -3.7, face), arm = -1.45;
+        F.rod([0.3, 3.2, -2.9], [jx + 0.25, jy + 0.1, jz - 0.3], 0.12, "#c98a4b");
+        heart(M, 0, 1.15, 0.3, 0.07, 0.04, "#ff6f9a"); M.b(0, 0.7, 0.25, 0.7, 1, 0.06, "#ffffff"); M.b(0, 2.48, -0.2, 0.42, 0.42, 0.42, "#6a3f2a");
+        F.man(0, 1.6, -3.7, face, { head: "#f0b98d", arms: "#6cc7a3", torso: "#6cc7a3", legs: "#5a3a4a", hair: "#6a3f2a" }, { al: arm + (-2.8 + 0.25 * sin(t * 9) - arm) * show, ar: arm });
+        // the drawing, and the drink under it. Strokes still to come wait below the surface.
+        const L = F.at(0, y, 0, 0, 0, 0, s);
+        for (const { a, b, z, at, len } of list) { const f = clamp((way - at) / len); if (f > 0) L.b(a + ((b - a) * f) / 2, 0.02, z, len * f, 0.05, 0.42, MILK); else L.b((a + b) / 2, -0.6, z, len, 0.05, 0.42, MILK); }
+        disc(L, 0, -0.1, 0, 2.62, 0.1, D, 2, 6, -0.003);
+        // the birthday kid with the straw
+        const hop = show * abs(sin(t * 6.5)) * 0.45, hold = -0.3 - 1.2 * ease((c - 9.1) / 0.4) * (1 - ease((c - 11.1) / 0.3)) - 2.5 * show, K = F.at(4.3, hop, 0.95, -0.8);
+        F.man(4.3, hop, 0.95, -0.8, { head: "#f7cf3a", arms: "#f7cf3a", torso: "#6d8bff", legs: "#2e3350" }, { al: hold, ar: hold });
+        for (let i = 0; i < 4; i++) K.b(0, 2.32 + i * 0.2, 0, 0.5 - i * 0.12, 0.21, 0.5 - i * 0.12, i % 2 ? "#ffffff" : "#ff5d8a");
+        // someone at the counter, and the lights around the sign
+        const up = -1.1 - 0.25 * sin(t * 1.6);
+        k.man(-4.5, 0, -7.75, 0, { head: "#8d5a3a", arms: "#ff93b8", torso: "#ff93b8", legs: "#2e3350", hair: "#1d1712" }, { al: up, ar: -0.4 });
+        k.b(-5.16, 1.6 - 0.836 * cos(up), -7.75 - 0.836 * sin(up) + 0.1, 0.3, 0.4, 0.3, "#ffffff");
+        for (let i = ((t * 2.5) | 0) % 3; i < 24; i += 3) k.b(this.bulbs[i][0] - 7.2, this.bulbs[i][1] + 4.95, -8.49, 0.2, 0.2, 0.16, "#8a6a4a");   // every third one is off
       },
     },
 

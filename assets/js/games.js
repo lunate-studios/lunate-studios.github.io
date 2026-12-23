@@ -72,6 +72,33 @@ window.LUNATE = {
       ]
     },
     {
+      slug: "design-a-drink",
+      name: "Design a Drink",
+      universeId: 10775475434,
+      placeId: 70997673982331,
+      repo: null,
+      genre: "Cafe tycoon",
+      accent: "#ff93b8",
+      tagline: "Pull the espresso, steam the milk, and draw latte art on every cup.",
+      description:
+        "Run a cozy cafe of your own. Pour the coffee, pump the syrup, draw a design in the foam and finish it with cream, toppings and sauce. Serve regulars, birthday kids and a picky food critic until your tiny shop has a terrace, a second floor and a rooftop patio.",
+      features: [
+        "25 latte art designs to draw",
+        "Rare guests: a Pop Star, a Royal, the Golden Guest",
+        "Baristas who keep earning while you're away",
+        "Skateboards, scooters and bikes for deliveries",
+        "Friends who turn up as customers and staff",
+        "A gift for coming back every day"
+      ],
+      images: [
+        { src: "assets/img/games/design-a-drink/1.webp", alt: "A box of twelve drinks, each with its own latte art or topping, beside the Design a Drink logo" },
+        { src: "assets/img/games/design-a-drink/2.webp", alt: "Pour, draw, serve: espresso runs into a cup, milk draws a heart, and a barista hands it over" },
+        { src: "assets/img/games/design-a-drink/3.webp", alt: "Milk poured from a steel jug makes a heart in a cup of coffee" },
+        { src: "assets/img/games/design-a-drink/4.webp", alt: "The same heart poured into a green matcha latte" },
+        { src: "assets/img/games/design-a-drink/5.webp", alt: "A smiling frog drawn in the foam of a latte" }
+      ]
+    },
+    {
       slug: "paint-a-house",
       name: "Paint a House",
       universeId: 10764404426,
