@@ -111,7 +111,8 @@ window.Lunate = (() => {
   const direct = location.hash.match(/^#game\/(.+)/);
   if (direct) addEventListener("load", () => openGame(direct[1], true));
 
-  // Not every game's code is public, so the wording follows the list.
-  const open = games.filter((g) => g.repo).length, codeFor = open === games.length ? `all ${open}` : `${open} of the ${games.length}`;
-  return { codeFor, site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
+  // Not every game's code is public, so the wording and the link follow the list.
+  const open = games.filter((g) => g.repo), n = open.length;
+  const code = n === 1 ? { of: open[0].name, url: open[0].repo } : { of: n === games.length ? `all ${n} games` : `${n} of the ${games.length} games`, url: site.githubUrl };
+  return { code, site, games, bySlug, compact, esc, reduce, totalPlays, members, updated, playLink, openGame, dialog: dlg };
 })();
